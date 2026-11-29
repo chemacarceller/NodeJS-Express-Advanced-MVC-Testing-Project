@@ -42,10 +42,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     
             statusText.style.display = 'none';
             transcribeBtn.style.display = 'none';
-            layoutWrapper.classList.remove('has-transcription');
+
             transcriptionText.value = '';
             uploadedFileName = null;
             originalUploadedFileName = null;
+
+            if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = true;
+            if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = true;
+
         });
     }
 
@@ -149,7 +153,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             isTranscribing = true;
             transcribeBtn.disabled = true;
-            if (fileInput) fileInput.disabled = true;
 
             if (abortBtn) {
                 abortBtn.style.display = 'inline-block';
@@ -160,10 +163,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             transcriptionText.value = 'Transcribing audio, please wait...';
 
-            const fileInputEl = document.querySelector('input[type="file"]');
-            const dropZoneEl = document.getElementById('dropZone');
-            if (fileInputEl) fileInputEl.disabled = true;
-            if (dropZoneEl) dropZoneEl.style.pointerEvents = 'none';
+            if (fileInput) fileInput.disabled = true;
+            if (dropZone) dropZone.style.pointerEvents = 'none';
             if (typeof uploadBtn !== 'undefined' && uploadBtn) uploadBtn.disabled = true;
 
             const transcribePromise = fetch(`${URL_PROXY}/transcribe`, {
@@ -232,9 +233,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                     abortBtn.disabled = false;
                 }
 
-                if (fileInputEl) { 
-                    fileInputEl.value = '';
-                    fileInputEl.disabled = false;
+                if (fileInput) { 
+                    fileInput.value = '';
+                    fileInput.disabled = false;
                 }
 
                 if (previewBox) {
@@ -243,7 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (audio) audio.src = '';
                 }
 
-                if (dropZoneEl) dropZoneEl.style.pointerEvents = '';
+                if (dropZone) dropZone.style.pointerEvents = '';
                 if (typeof uploadBtn !== 'undefined' && uploadBtn) uploadBtn.disabled = false;
                 if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = false;
                 if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = false;
