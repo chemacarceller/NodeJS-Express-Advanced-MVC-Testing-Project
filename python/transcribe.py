@@ -3,63 +3,58 @@ import os
 import json
 import gc
 import contextlib
+import inspect
 
-# Configure the environment BEFORE importing torch, whisperx, or pyannote
+
+# Configurar entorno ANTES de importar torch, whisperx o pyannote
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-# Now, let's import the AI and data libraries
 import torch
 import pandas as pd
 import whisperx
 from pyannote.audio import Pipeline
 
-
-# device
-# • "cuda": Uses an NVIDIA graphics card. Recommended for better speed.
-# • "cpu": Uses the processor. Much slower; only ideal if you do not have a dedicated graphics card.
-
-# model_name
-# • "tiny": ~1 GB VRAM. Extremely fast, basic accuracy.
-# • "base": ~1 GB VRAM. Fast, slightly better than "tiny".
-# • "small": ~2 GB VRAM. A good balance for quick testing.
-# • "medium": ~5 GB VRAM. Very good accuracy for Spanish.
-# • "large-v2" / "large-v3": ~10 GB VRAM (in float16). Highest available accuracy.
-# • "large-v3-turbo": ~6 GB VRAM. Nearly the same accuracy as "large-v3" but much faster.
-
-# compute_type
-# • "float16": Maximum precision and speed on modern NVIDIA GPUs (RTX 2000 series and later). Does not work on CPU.
-# • "int8_float16": A hybrid approach; maintains high accuracy while reducing VRAM usage. Ideal for GPUs with limited memory (e.g., 4 GB or 6 GB).
-# • "int8": Uses half the memory of "float16" and is the fastest option on a CPU, with an almost imperceptible loss in accuracy.
-# • "float32": Full precision without compression. Consumes a large amount of memory and is slow; only useful if your older hardware fails with the other options.
-
-# For 4GB GTX small - int8
-DEVICE = "cuda"
-
+DEVICE = os.getenv("WHISPER_DEVICE", "cuda")
 MODEL_NAME = os.getenv("WHISPER_MODEL", "medium")
 COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE", "float16")
-
 LANGUAGE = "es"
 VAD_METHOD = "silero"
 BATCH_SIZE = 4
 
 
-def main():
+def free_memory(*objects):
+    """Elimina referencias y libera memoria RAM y VRAM."""
+    for obj in objects:
+        del obj
+    gc.collect()
+    if DEVICE == "cuda" and torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
-    # Validate that the path to the audio file is received as an argument
+
+def main():
+    # 1. Validar argumentos y archivo de entrada rápido
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "The audio file path was not provided."}))
+        print(json.dumps({"error": "No se proporcionó la ruta del archivo de audio."}))
         sys.exit(1)
 
     audio_file_path = sys.argv[1]
+    if not os.path.isfile(audio_file_path):
+        print(json.dumps({"error": f"El archivo no existe: {audio_file_path}"}))
+        sys.exit(1)
 
-    # Hugging Face token
-    hf_token = os.environ.get("HF_TOKEN", "YOUR_HUGGING_FACE_TOKEN")
+    # 2. Validar token de Hugging Face
+    hf_token = os.environ.get("HF_TOKEN")
+    if not hf_token or hf_token == "YOUR_HUGGING_FACE_TOKEN":
+        print(json.dumps({"error": "La variable de entorno HF_TOKEN no está configurada."}))
+        sys.exit(1)
+
+    model = None
+    model_a = None
+    diarize_model = None
 
     try:
-        # Redirect all library prints/warnings to stderr so stdout stays 100% clean for Node.js
         with contextlib.redirect_stdout(sys.stderr):
-            
-            # Load the WhisperX model
+            # Paso 1: Transcripción con WhisperX
             model = whisperx.load_model(
                 MODEL_NAME,
                 DEVICE,
@@ -67,22 +62,17 @@ def main():
                 language=LANGUAGE,
                 vad_method=VAD_METHOD,
             )
-
-            # Load and transcribe the audio
             audio = whisperx.load_audio(audio_file_path)
             result = model.transcribe(audio, batch_size=BATCH_SIZE, language=LANGUAGE)
+            
+            free_memory(model)
+            model = None
 
-            # Free VRAM from Whisper model
-            del model
-            gc.collect()
-            torch.cuda.empty_cache()
-
-            # Align word timestamps
+            # Paso 2: Alineación de marcas de tiempo por palabra
             model_a, metadata = whisperx.load_align_model(
-                language_code=result["language"], 
+                language_code=result.get("language", LANGUAGE),
                 device=DEVICE
             )
-
             result = whisperx.align(
                 result["segments"],
                 model_a,
@@ -91,63 +81,51 @@ def main():
                 DEVICE,
                 return_char_alignments=False,
             )
+            
+            free_memory(model_a)
+            model_a = None
 
-            # Free VRAM from alignment model
-            del model_a
-            gc.collect()
-            torch.cuda.empty_cache()
+            # Paso 3: Diarización de hablantes con Pyannote 3.1
+            # Cargar el pipeline de diarización compatible con pyannote 3.x y 4.x
+            sig = inspect.signature(Pipeline.from_pretrained)
+            auth_param = "token" if "token" in sig.parameters else "use_auth_token"
 
-            # Load the Pyannote diarization pipeline (v3.1)
             diarize_model = Pipeline.from_pretrained(
                 "pyannote/speaker-diarization-3.1",
-                token=hf_token
+                **{auth_param: hf_token}
             )
-
             if DEVICE == "cuda":
                 diarize_model.to(torch.device("cuda"))
 
-            # Prepare the audio in memory (avoids torchcodec error with .m4a files)
             waveform = torch.from_numpy(audio).unsqueeze(0)
-            sample_rate = 16000
-
-            audio_input = {
-                "waveform": waveform,
-                "sample_rate": sample_rate
-            }
-
-            # Perform diarization using the audio in memory
+            audio_input = {"waveform": waveform, "sample_rate": 16000}
             diarize_output = diarize_model(audio_input)
-            
-            # Extract the annotation safely
+
             annotation = (
-                diarize_output.speaker_diarization 
-                if hasattr(diarize_output, "speaker_diarization") 
+                diarize_output.speaker_diarization
+                if hasattr(diarize_output, "speaker_diarization")
                 else diarize_output
             )
 
-            # Convert Pyannote output into a Pandas DataFrame compatible with WhisperX
-            records = []
-            for segment, _, speaker in annotation.itertracks(yield_label=True):
-                records.append({
-                    "start": segment.start, 
-                    "end": segment.end, 
-                    "speaker": speaker
-                })
+            records = [
+                {"start": segment.start, "end": segment.end, "speaker": speaker}
+                for segment, _, speaker in annotation.itertracks(yield_label=True)
+            ]
             diarize_df = pd.DataFrame(records)
 
-            # Free VRAM from diarization model
-            del diarize_model
-            gc.collect()
-            torch.cuda.empty_cache()
+            free_memory(diarize_model)
+            diarize_model = None
 
-            # Assign speakers to the final transcription result
-            result = whisperx.assign_word_speakers(diarize_df, result)
+            # Paso 4: Asignar hablantes a los segmentos
+            if not diarize_df.empty:
+                result = whisperx.assign_word_speakers(diarize_df, result)
 
-        # Outside the 'with' block: stdout is restored and completely clean for JSON output
+        # Salida JSON limpia hacia Node.js
         print(json.dumps(result, ensure_ascii=False))
 
     except Exception as e:
-        print(json.dumps({"error": str(e)}))
+        free_memory(model, model_a, diarize_model)
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
         sys.exit(1)
 
 

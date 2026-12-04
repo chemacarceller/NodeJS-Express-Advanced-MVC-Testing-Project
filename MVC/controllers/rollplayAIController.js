@@ -1,10 +1,10 @@
-const SystemPromptTestingAIService = require('../services/systemprompttestingAIService');
+const RollPlayAIService = require('../services/rollplayAIService');
 
 // The controller class simply manages data loading and view rendering.
-class SystemPromptTestingAIController {
+class RollPlayAIController {
 
   constructor() {
-    this.systemprompttestingAIService = new SystemPromptTestingAIService();
+    this.rollplayAIService = new RollPlayAIService();
     this.start = this.start.bind(this);
   }
 
@@ -14,9 +14,9 @@ class SystemPromptTestingAIController {
 
       // No data to retrieve on this home page
     
-      // Renders the 'views/systemprompttestingAIView.ejs' file and passes data to it
-      res.render('systemprompttestingAIView', { 
-        title: 'System Prompt Testing AI - My Testing Web Site',
+      // Renders the 'views/rollplayAIView.ejs' file and passes data to it
+      res.render('rollplayAIView', { 
+        title: 'Roll Play  AI - My  Web Site',
       });
     
     } catch (error) {
@@ -28,4 +28,4 @@ class SystemPromptTestingAIController {
   }
 }
 
-module.exports = SystemPromptTestingAIController;
+module.exports = RollPlayAIController;

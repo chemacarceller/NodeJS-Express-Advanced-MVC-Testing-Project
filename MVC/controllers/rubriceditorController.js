@@ -1,10 +1,10 @@
-const SystemPromptEditorService = require('../services/systemprompteditorService');
+const RubricEditorService = require('../services/rubriceditorService');
 
 // The controller class simply manages data loading and view rendering.
-class SystemPromptEditorController {
+class RubricEditorController {
 
   constructor() {
-    this.systemprompteditorService = new SystemPromptEditorService();
+    this.rubriceditorService = new RubricEditorService();
     this.start = this.start.bind(this);
   }
 
@@ -14,9 +14,9 @@ class SystemPromptEditorController {
 
       // No data to retrieve on this home page
     
-      // Renders the 'views/systemprompteditorView.ejs' file and passes data to it
-      res.render('systemprompteditorView', { 
-        title: 'System Prompt Editor - My Testing Web Site',
+      // Renders the 'views/rubriceditorView.ejs' file and passes data to it
+      res.render('rubriceditorView', { 
+        title: 'Rubric Editor - My Testing Web Site',
       });
     
     } catch (error) {
@@ -28,4 +28,4 @@ class SystemPromptEditorController {
   }
 }
 
-module.exports = SystemPromptEditorController;
+module.exports = RubricEditorController;
