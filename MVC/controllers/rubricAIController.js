@@ -1,10 +1,10 @@
-const MyRubricAIService = require('../services/myrubricAIService');
+const RubricAIService = require('../services/rubricAIService');
 
 // The controller class simply manages data loading and view rendering.
-class MyRubricAIController {
+class RubricAIController {
 
   constructor() {
-    this.myrubricAIService = new MyRubricAIService();
+    this.rubricAIService = new RubricAIService();
     this.start = this.start.bind(this);
   }
 
@@ -15,8 +15,8 @@ class MyRubricAIController {
       // No data to retrieve on this home page
     
       // Renders the 'views/manequinmanAIView.ejs' file and passes data to it
-      res.render('myrubricAIView', { 
-        title: 'My Rubric AI - My Testing Web Site',
+      res.render('rubricAIView', { 
+        title: 'Rubric AI - My Testing Web Site',
       });
     
     } catch (error) {
@@ -28,4 +28,4 @@ class MyRubricAIController {
   }
 }
 
-module.exports = MyRubricAIController;
+module.exports = RubricAIController;

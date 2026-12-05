@@ -24,6 +24,9 @@ router.use('/rubriceditor', rubriceditorRouter);
 const rollplayAIRouter = require('./RollPlayAIRoute');
 router.use('/rollplayAI', rollplayAIRouter); 
 
+const rubricAIRouter = require('./RubricAIRoute');
+router.use('/rubricAI', rubricAIRouter);
+
 const audioanalyzerAIRouter = require('./AudioAnalyzerAIRoute');
 router.use('/audioanalyzerAI', audioanalyzerAIRouter); 
 
@@ -38,9 +41,6 @@ router.use('/characterAI', characterAIRouter);
 
 const lightbulbAIRouter = require('./LightBulbAIRoute');
 router.use('/lightbulbAI', lightbulbAIRouter);
-
-const myrubricAIRouter = require('./MyRubricAIRoute');
-router.use('/myrubricAI', myrubricAIRouter);
 
 // The home route is handled via indexController.start
 const homeController = new HomeController();

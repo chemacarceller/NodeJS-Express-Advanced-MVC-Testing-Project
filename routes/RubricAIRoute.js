@@ -1,13 +1,13 @@
-const MyRubricAIController = require('../MVC/controllers/myrubricAIController');
+const RubricAIController = require('../MVC/controllers/rubricAIController');
 
 const express = require('express');
 
 // Create a modular and isolated router in Express
 const router = express.Router();
 
-const myrubricAIController = new MyRubricAIController();
+const rubricAIController = new RubricAIController();
 
 // Manage the GET request to /users
-router.get('/', myrubricAIController.start);
+router.get('/', rubricAIController.start);
 
 module.exports = router;
