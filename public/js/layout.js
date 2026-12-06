@@ -69,25 +69,36 @@ window.handleBeforeUnload = (event) => {
 };
 window.addEventListener('beforeunload', window.handleBeforeUnload);
 
-// Used in desktop environments to notify when a tab or browser is being closed.
-window.addEventListener('pagehide', () => {
 
-    // If we are arriving from internal navigation
+const notifySessionClosure = () => {
     if (isInternalNavidation) return;
-
     if (window.location.pathname === '/force-error') return;
 
-    // Since the user has already agreed to reload/exit in the previous step, 
-    // we can now safely send the notification to Node.js
     fillActiveSessionIds();
 
-    // Provided that there are open sessions and no prior notification has been given
-    // This is because there is some browser-side code that would cause the request to be sent twice when on desktop.
-    if (activeSessionIds.length > 0 && !alreadyNotify) { 
+    if (activeSessionIds.length > 0 && !alreadyNotify) {
         alreadyNotify = true;
         const url = '/api/iagent/closure-notify';
-        const data = JSON.stringify({ event: 'browser_exit', activeSessionIds });
-        const blob = new Blob([data], { type: 'application/json' });
-        navigator.sendBeacon(url, blob);
+        const payload = JSON.stringify({ event: 'browser_exit', activeSessionIds });
+
+        // fetch con keepalive es mucho más fiable en Firefox que sendBeacon + Blob
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+        }).catch(() => {
+            // Fallback por si fetch falla
+            const blob = new Blob([payload], { type: 'application/json' });
+            navigator.sendBeacon(url, blob);
+        });
+    }
+};
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        notifySessionClosure();
     }
 });
+
+window.addEventListener('pagehide', notifySessionClosure);
