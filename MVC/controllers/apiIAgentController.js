@@ -12,14 +12,15 @@ class ApiIAgentController {
     
         try {
 
-            const { mode } = req.body;
+            const { mode, appName } = req.body;
 
             // We make the request to the intelligence agent service
             const response = await fetch(`${PRIVATE_AGENT_URL}/init-agent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    mode: mode || 'NormalDB'
+                    mode: mode || 'NormalDB',
+                    appName: appName || 'NotDefinedApp'
                 })
             });
 

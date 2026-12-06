@@ -13,7 +13,7 @@ export default class IAgent {
         return;
     };
 
-    async initAgent(key, mode) {
+    async initAgent(key, mode, appName) {
 
         try {
 
@@ -21,7 +21,7 @@ export default class IAgent {
             const response = await fetch(`${URL_PROXY}/init-agent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode })
+                body: JSON.stringify({ mode, appName })
             });
 
             // An error occurred at an earlier stage; we handle the error by passing the full message to the catch block

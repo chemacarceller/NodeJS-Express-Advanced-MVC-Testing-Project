@@ -41,7 +41,7 @@ const parameters = {
 
   // If we haven't obtained the conversation ID, it means this is the first time we've entered the session.
   // We obtain it by calling the initializeAgent() method.
-  if (!translatorAID) translatorAID = await iAgent.initAgent('translatorAID', 'SimpleDB');
+  if (!translatorAID) translatorAID = await iAgent.initAgent('translatorAID', 'SimpleDB' ,'TranslatorAI');
   await iAgent.fixModelSystem(translatorAID, system, parameters);
 
   // We display the conversation ID in the console

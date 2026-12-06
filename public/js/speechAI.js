@@ -23,7 +23,7 @@ async function init() {
 
   // If we haven't obtained the conversation ID, it means this is the first time we've entered the session.
   // We obtain it by calling the initializeAgent() method.
-  if (!speechAID) speechAID = await iAgent.initAgent('speechAID','NormalDB'); 
+  if (!speechAID) speechAID = await iAgent.initAgent('speechAID','NormalDB', 'SpeechAI'); 
 
   // We display the conversation ID in the console
   console.log("=> speechAI.js... speechAID = " + speechAID);
