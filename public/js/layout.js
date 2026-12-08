@@ -56,7 +56,6 @@ document.addEventListener('click', (event) => {
 
 
 window.handleBeforeUnload = (event) => { 
-    
     // If we are arriving from internal navigation
     if (isInternalNavidation) return;
 
@@ -67,8 +66,6 @@ window.handleBeforeUnload = (event) => {
 
     // If we continue, we proceed to pagehide...
 };
-window.addEventListener('beforeunload', window.handleBeforeUnload);
-
 
 const notifySessionClosure = () => {
     if (isInternalNavidation) return;
@@ -80,25 +77,36 @@ const notifySessionClosure = () => {
         alreadyNotify = true;
         const url = '/api/iagent/closure-notify';
         const payload = JSON.stringify({ event: 'browser_exit', activeSessionIds });
+        const blob = new Blob([payload], { type: 'application/json' });
 
-        // fetch con keepalive es mucho más fiable en Firefox que sendBeacon + Blob
-        fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: payload,
-            keepalive: true
-        }).catch(() => {
-            // Fallback por si fetch falla
-            const blob = new Blob([payload], { type: 'application/json' });
-            navigator.sendBeacon(url, blob);
-        });
+        // 1. Primero sendBeacon: Firefox lo envía a nivel de sistema al cerrar la ventana
+        const sent = navigator.sendBeacon ? navigator.sendBeacon(url, blob) : false;
+
+        // 2. Solo si sendBeacon devuelve false, usamos fetch con keepalive
+        if (!sent) {
+            fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: payload,
+                keepalive: true
+            }).catch(() => {});
+        }
     }
 };
 
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-        notifySessionClosure();
-    }
-});
+const isMobileDevice = () => {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) 
+           || (navigator.maxTouchPoints && navigator.maxTouchPoints > 2);
+};
+
+if (isMobileDevice()) {
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            notifySessionClosure();
+        }
+    });
+}
 
 window.addEventListener('pagehide', notifySessionClosure);
+window.addEventListener('beforeunload', window.handleBeforeUnload);
+window.addEventListener('unload', notifySessionClosure);
