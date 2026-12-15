@@ -57,6 +57,21 @@ app.use(express.urlencoded({ extended: true }));
 
 // Serve static files (CSS, images, client-side JS) from the 'public' folder
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/audioanalyzerAI', express.static(path.join(__dirname, 'public')));
+app.use('/characterAI', express.static(path.join(__dirname, 'public')));
+app.use('/imageanalyzerAI', express.static(path.join(__dirname, 'public')));
+app.use('/lightbulbAI', express.static(path.join(__dirname, 'public')));
+app.use('/pdfanalyzerAI', express.static(path.join(__dirname, 'public')));
+app.use('/rollplayAI', express.static(path.join(__dirname, 'public')));
+app.use('/rollplayeditor', express.static(path.join(__dirname, 'public')));
+app.use('/rubricAI', express.static(path.join(__dirname, 'public')));
+app.use('/rubriceditor', express.static(path.join(__dirname, 'public')));
+app.use('/speechAI', express.static(path.join(__dirname, 'public')));
+app.use('/translatorAI', express.static(path.join(__dirname, 'public')));
+app.use('/urlchatAI', express.static(path.join(__dirname, 'public')));
+app.use('/users', express.static(path.join(__dirname, 'public')));
+app.use('/home', express.static(path.join(__dirname, 'public')));
+
 
 // We enable the template system (Layouts) to have a common base design.
 app.use(expressLayouts); 
@@ -78,19 +93,54 @@ app.use('/', WebRoutes);
 // The AJAX routes (classes that return res.json) managed via an ApiRoyes.js file located within ./routes
 const ApiRoutes = require('./routes/ApiRoutes');
 app.use('/api', ApiRoutes); 
+app.use('/audioanalyzerAI/api', ApiRoutes);
+app.use('/characterAI/api', ApiRoutes);
+app.use('/imageanalyzerAI/api', ApiRoutes);
+app.use('/lightbulbAI/api', ApiRoutes);
+app.use('/pdfanalyzerAI/api', ApiRoutes);
+app.use('/rollplayAI/api', ApiRoutes);
+app.use('/rollplayeditor/api', ApiRoutes);
+app.use('/rubricAI/api', ApiRoutes);
+app.use('/rubriceditor/api', ApiRoutes);
+app.use('/speechAI/api', ApiRoutes);
+app.use('/translatorAI/api', ApiRoutes);
+app.use('/urlchatAI/api', ApiRoutes);
+app.use('/users/api', ApiRoutes);
+app.use('/users/home', ApiRoutes);
 
 const ApiIAgentRoutes = require('./routes/ApiIAgentRoutes');
 app.use('/api/iagent', ApiIAgentRoutes); 
+app.use('/audioanalyzerAI/api/iagent', ApiIAgentRoutes);
+app.use('/characterAI/api/iagent', ApiIAgentRoutes);
+app.use('/imageanalyzerAI/api/iagent', ApiIAgentRoutes);
+app.use('/lightbulbAI/api/iagent', ApiIAgentRoutes);
+app.use('/pdfanalyzerAI/api/iagent', ApiIAgentRoutes);
+app.use('/rollplayAI/api/iagent', ApiIAgentRoutes);
+app.use('/rollplayeditor/api/iagent', ApiIAgentRoutes);
+app.use('/rubricAI/api/iagent', ApiIAgentRoutes);
+app.use('/rubriceditor/api/iagent', ApiIAgentRoutes);
+app.use('/speechAI/api/iagent', ApiIAgentRoutes);
+app.use('/translatorAI/api/iagent', ApiIAgentRoutes);
+app.use('/urlchatAI/api/iagent', ApiIAgentRoutes);
+app.use('/users/api/iagent', ApiIAgentRoutes);
+app.use('/home/api/iagent', ApiIAgentRoutes);
 
 const ApiAudioScribeRoutes = require('./routes/ApiAudioScribeRoutes');
 app.use('/api/audioscribe', ApiAudioScribeRoutes); 
-
-
-// Servir tus archivos públicos habituales (CSS, imágenes, model.glb)
-app.use(express.static(path.join(__dirname, 'public')));
-
-// NUEVA LÍNEA: Exponer la carpeta de Three.js de node_modules al navegador
-app.use('/three', express.static(path.join(__dirname, 'node_modules/three')));
+app.use('/audioanalyzerAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/characterAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/imageanalyzerAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/lightbulbAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/pdfanalyzerAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/rollplayAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/rollplayeditor/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/rubricAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/rubriceditor/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/speechAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/translatorAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/urlchatAI/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/users/api/audioscribe', ApiAudioScribeRoutes);
+app.use('/home/api/audioscribe', ApiAudioScribeRoutes);
 
 
 

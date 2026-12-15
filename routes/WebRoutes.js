@@ -42,6 +42,9 @@ router.use('/characterAI', characterAIRouter);
 const lightbulbAIRouter = require('./LightBulbAIRoute');
 router.use('/lightbulbAI', lightbulbAIRouter);
 
+const urlchatAIRouter = require('./URLChatAIRoute');
+router.use('/urlchatAI', urlchatAIRouter);
+
 // The home route is handled via indexController.start
 const homeController = new HomeController();
 router.get('/', homeController.start); 

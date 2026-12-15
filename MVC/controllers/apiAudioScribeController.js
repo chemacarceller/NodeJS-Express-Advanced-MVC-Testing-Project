@@ -32,7 +32,7 @@ class ApiAudioScribeController {
             if (file.mimetype.startsWith('audio/') || ApiAudioScribeController.#ALLOWED_EXT.test(file.originalname)) {
                 cb(null, true);
             } else {
-                cb(new Error('The file must be in a valid audio format'), false);
+                cb(new Error('The file must be in a valid audio format.'), false);
             }
         },
         limits: { fileSize: 100 * 1024 * 1024 } // 100 MB
@@ -150,7 +150,7 @@ class ApiAudioScribeController {
             pythonProcess.stderr.on('data', (data) => { errors += data.toString(); });
 
             pythonProcess.on('error', (err) => {
-                reject(new Error(`Failed to start Python process: ${err.message}`));
+                reject(new Error(`The Python process could not be started : ${err.message}`));
             });
 
             pythonProcess.on('close', (code) => {
@@ -209,14 +209,14 @@ class ApiAudioScribeController {
         const fullAudioPath = path.join(ApiAudioScribeController.#UPLOAD_DIR, uniqueName);
 
         if (!fs.existsSync(fullAudioPath)) {
-            return res.status(404).json({ error: 'The audio filename does not exist on the server' });
+            return res.status(404).json({ error: 'The audio file name does not exist on the server.' });
         }
 
         try {
-            console.log(`🕒 Enqueued audio: ${uniqueName}`);
+            console.log(`🕒 Audio in queue : ${uniqueName}`);
 
             const jsonStringTranscription = await this.#enqueue(uniqueName, (job) => {
-                console.log(`⏳ Transcribing and recognizing voices : ${uniqueName}...`);
+                console.log(`⏳ Transcription and voice recognition : ${uniqueName}...`);
                 return this.#executeWhisper(fullAudioPath, job);
             });
 
@@ -234,7 +234,7 @@ class ApiAudioScribeController {
             });
 
         } catch (error) {
-            if (error.message === 'ABORTED') return res.status(499).json({ aborted: true, message: 'Transcription cancelled by user.' });
+            if (error.message === 'ABORTED') return res.status(499).json({ aborted: true, message: 'Transcription cancelled by the user.' });
             console.error('❌ Error in /transcribe:', error);
             return res.status(500).json({ error: error.message || 'Internal error while processing audio with Whisper.' });
         } finally {
@@ -248,12 +248,12 @@ class ApiAudioScribeController {
     abortTranscription(req, res) {
 
         const { filename } = req.body;
-        if (!filename) return res.status(400).json({ error: 'Filename required.' });
+        if (!filename) return res.status(400).json({ error: 'A filename is required.' });
 
         const uniqueName = path.basename(filename);
         const job = this.#jobs.get(uniqueName);
 
-        if (!job) return res.status(404).json({ error: 'No active or queued transcription found for this file.' });
+        if (!job) return res.status(404).json({ error: 'No active or queued transcription has been found for this file.' });
 
         job.aborted = true;
 
@@ -262,7 +262,7 @@ class ApiAudioScribeController {
         const fullAudioPath = path.join(ApiAudioScribeController.#UPLOAD_DIR, uniqueName);
         fs.promises.unlink(fullAudioPath).catch(() => {});
 
-        console.log(`🛑 Transcription aborted by user: ${uniqueName}`);
+        console.log(`🛑 Transcription aborted by the user : ${uniqueName}`);
         return res.json({ success: true, message: 'Transcription aborted.' });
     }
 }

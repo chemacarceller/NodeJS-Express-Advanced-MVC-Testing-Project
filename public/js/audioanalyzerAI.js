@@ -14,16 +14,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     const copyBtn = document.getElementById('copyBtn');
     const txtBtn = document.getElementById('txtBtn');
     const abortBtn = document.getElementById('abortBtn');
+    const panelTitle = document.getElementById('panelTitle');
 
     // We create the constant for making Audio Scribe requests endpoint up /api/audioscribe
-    const URL_PROXY = `${window.location.origin}/api/audioscribe`;
+    const URL_PROXY = `${window.location.origin}/audioanalyzerAI/api/audioscribe`;
 
     // Global variable, used in several event handler functions
     let uploadedFileName = null;
-    let originalUploadedFileName = null;
+    let isTranscribing = false;
+    let currentAbortController = null;
+    let currentFileInQueue = null;
+
+    // Auxiliary function
+    // Updates an on-screen notification box (statusText) with the corresponding message
+    function showStatus(message, type) {
+        statusText.textContent = message;
+        statusText.className = `au-status ${type}`;
+        statusText.style.display = 'block';
+    }
 
     // AddEventListeners...
-
 
     // The function that handles the change event on the file input type is defined for uploading a file.
     // Its function is to display a preview of the selected audio and reset the interface to prepare it before a new upload and transcription.
@@ -43,13 +53,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             statusText.style.display = 'none';
             transcribeBtn.style.display = 'none';
 
-            transcriptionText.value = '';
+            //layoutWrapper.classList.remove('has-transcription');
+            //transcriptionText.value = '';
+
             uploadedFileName = null;
-            originalUploadedFileName = null;
 
-            if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = true;
             if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = true;
-
+            if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = true;
         });
     }
 
@@ -85,14 +95,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         uploadBtn.addEventListener('click', async () => {
 
-            // Auxiliary function
-            // Updates an on-screen notification box (statusText) with the corresponding message
-            function showStatus(message, type) {
-                statusText.textContent = message;
-                statusText.className = `au-status ${type}`;
-                statusText.style.display = 'block';
-            }
-
             const file = fileInput.files.item(0);
             if (!file) {
                 showStatus('Please select an audio file first.', 'error');
@@ -105,7 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             try {
                 uploadBtn.disabled = true;
                 transcribeBtn.style.display = 'none';
-                showStatus('Uploading...', 'loading');
+                showStatus('Loading...', 'loading');
 
                 const response = await fetch(`${URL_PROXY}/upload-audio`, {
                     method: 'POST',
@@ -116,7 +118,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (response.ok) {
                     showStatus(`✅ Success: ${data.message} (${data.filename})`, 'success');
                     uploadedFileName = data.filename;
-                    originalUploadedFileName = file.name;
                     transcribeBtn.style.display = 'block';
                 } else {
                     showStatus(`❌ Error: ${data.error}`, 'error');
@@ -127,6 +128,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             } finally {
                 uploadBtn.disabled = false;
                 transcribeBtn.disabled = false;
+                transcriptionText.style.display = 'block';
+                panelTitle.textContent = 'Transcription';
+                transcriptionText.value = '';
             }
         });
     }
@@ -134,15 +138,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // When you press the transcribe button (transcribeBtn), send the name of the uploaded file to the /transcribe endpoint of your backend.
     // Wait for WhisperX to finish and display the clean dialog in the text area.
-    let isTranscribing = false;
-    let currentAbortController = null;
-    let currentFileInQueue = null;
 
     if (transcribeBtn) {
 
         transcribeBtn.addEventListener('click', async () => {
 
             if (!uploadedFileName || isTranscribing) return;
+
+            transcriptionText.value = '';
 
             if (txtBtn) txtBtn.disabled = true;
             if (copyBtn) copyBtn.disabled = true;
@@ -153,6 +156,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             isTranscribing = true;
             transcribeBtn.disabled = true;
+            if (fileInput) fileInput.disabled = true;
 
             if (abortBtn) {
                 abortBtn.style.display = 'inline-block';
@@ -209,17 +213,21 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } else {
                     transcriptionText.value = `Error during transcription : ${data.error || 'Server failure'}`;
                 }
+                if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = false;
+                if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = false;
 
             } catch (error) {
                 if (error.name === 'AbortError') {
-                    transcriptionText.value = 'Transcription cancelled by user.';
+                    transcriptionText.value = 'Transcription cancelled by the user.';
                     transcribeBtn.style.display = 'none';
                     uploadedFileName = null;
-                    originalUploadedFileName = null
                 } else {
                     transcriptionText.value = 'Connection error while attempting to transcribe the audio.';
                     console.error(error);
                 }
+                if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = true;
+                if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = true;
+
             } finally {
 
                 clearInterval(statusInterval);
@@ -246,8 +254,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 if (dropZone) dropZone.style.pointerEvents = '';
                 if (typeof uploadBtn !== 'undefined' && uploadBtn) uploadBtn.disabled = false;
-                if (typeof txtBtn !== 'undefined' && txtBtn) txtBtn.disabled = false;
-                if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = false;
             }
         });
     }
@@ -261,7 +267,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!currentFileInQueue) return;
 
             abortBtn.disabled = true;
-            transcriptionText.value = 'Cancelling transcription...';
+            transcriptionText.value = 'Canceling transcription...';
 
             const fileToAbort = currentFileInQueue;
 
@@ -273,7 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     keepalive: true
                 });
             } catch (err) {
-                console.error('Error sending abort request:', err);
+                console.error('Error sending the interruption request : ', err);
             }
 
             if (currentAbortController) currentAbortController.abort();
@@ -300,7 +306,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const isOk = document.execCommand('copy');
                     window.getSelection().removeAllRanges(); 
 
-                    if (!isOk) throw new Error('Failed execCommand');
+                    if (!isOk) throw new Error('execCommand fallido');
                 }
 
                 copyBtn.textContent = '¡Copied!';
@@ -308,8 +314,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             } catch (err) {
                 console.error('Error copying to clipboard : ', err);
+                showStatus('Error copying to clipboard : ', err);
                 copyBtn.textContent = 'Error';
-                setTimeout(() => { copyBtn.textContent = originalText; }, 2000);
+                copyBtn.style.backgroundColor = 'red';
             }
         });
     }
@@ -351,37 +358,47 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Allows the user to generate a file with the entire transcript with a single click
     // and provides temporary visual confirmation on the button itself.
     if (txtBtn) {
-    
-        const originalText = txtBtn.textContent;
 
-        txtBtn.addEventListener('click', () => {
-
-            if (!transcriptionText.value) return;
+        txtBtn.addEventListener('click', async () => {
 
             try {
 
-                const baseName = originalUploadedFileName?.replace(/\.[^/.]+$/, '') || 'transcription';
+                const originalText = txtBtn.textContent;
 
-                const blob = new Blob([transcriptionText.value], { type: 'text/plain;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
+                let blob;
+                let fileName = '';
+
+                const fileContent = transcriptionText.value;
+                if (!fileContent || !fileContent.trim()) return;
             
+                fileName = `transcription_${Date.now()}.txt`;
+                blob = new Blob(['\uFEFF' + fileContent], { 
+                    type: 'text/plain;charset=utf-8' 
+                });
+                
+
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
                 a.href = url;
-                a.download = `${baseName}.txt`;
+                a.download = fileName;
                 document.body.appendChild(a);
                 a.click();
-                document.body.removeChild(a);
 
-                setTimeout(() => URL.revokeObjectURL(url), 100);
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
 
                 txtBtn.textContent = '¡Downloaded!';
                 setTimeout(() => { txtBtn.textContent = originalText; }, 2000);
 
             } catch (err) {
-                console.error('Error generating the text file : ', err);
-                txtBtn.textContent = 'Error';
-                setTimeout(() => { txtBtn.textContent = originalText; }, 2000);
+
+                console.error('Error generating the file : ', err);
+                showStatus('Error generating the file : ', err);
+                copyBtn.textContent = 'Error';
+                copyBtn.style.backgroundColor = 'red';
             }
         });
     }
+
 });

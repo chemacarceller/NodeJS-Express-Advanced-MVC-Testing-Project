@@ -1,8 +1,14 @@
-const URL_PROXY = `${window.location.origin}/api/iagent`;
-
 export default class IAgent {
 
-    constructor() {}
+    constructor(appName) {
+        this.appName = appName;
+        this.URL_PROXY = `${window.location.origin}/${appName}/api/iagent`;
+
+        this.initAgent = this.initAgent.bind(this);
+        this.createCustomModel = this.createCustomModel.bind(this);
+        this.fixModelSystem = this.fixModelSystem.bind(this);
+        this.sendMessage = this.sendMessage.bind(this);
+    }
 
     // Private function responsible for displaying the screen with the error message and clearing sessionStorage
     #errorHandler = async (message) => {
@@ -13,15 +19,15 @@ export default class IAgent {
         return;
     };
 
-    async initAgent(key, mode, appName) {
+    async initAgent(key, mode='ContextLess') {
 
         try {
 
             // fetch request to the local server to hide the IP and port of the intelligence agent
-            const response = await fetch(`${URL_PROXY}/init-agent`, {
+            const response = await fetch(`${this.URL_PROXY}/init-agent`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode, appName })
+                body: JSON.stringify({ mode, appName: this.appName })
             });
 
             // An error occurred at an earlier stage; we handle the error by passing the full message to the catch block
@@ -50,7 +56,7 @@ export default class IAgent {
         try {
 
             // fetch request to the local server to hide the IP and port of the intelligence agent
-            const response = await fetch(`${URL_PROXY}/create-custom-model`, {
+            const response = await fetch(`${this.URL_PROXY}/create-custom-model`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sessionId: id, modelName, from, system, parameters })
@@ -74,7 +80,7 @@ export default class IAgent {
         try {
 
             // fetch request to the local server to hide the IP and port of the intelligence agent
-            const response = await fetch(`${URL_PROXY}/fix-model-system`, {
+            const response = await fetch(`${this.URL_PROXY}/fix-model-system`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sessionId: id, system, parameters })
@@ -99,7 +105,7 @@ export default class IAgent {
         try {
 
              // fetch request to the local server to hide the IP and port of the intelligence agent
-            const response = await fetch(`${URL_PROXY}/send-message`, {
+            const response = await fetch(`${this.URL_PROXY}/send-message`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

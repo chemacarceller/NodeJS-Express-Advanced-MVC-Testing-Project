@@ -2,7 +2,7 @@ import  IAgent from './iAgent.js';
 import  SpeechAgent from './speechAgent.js';
 
 // Intelligence agent and speech agent objects
-const iAgent = new IAgent();
+const iAgent = new IAgent('translatorAI');
 const speechAgent = new SpeechAgent();   
 
 // DOM page elements
@@ -41,7 +41,7 @@ const parameters = {
 
   // If we haven't obtained the conversation ID, it means this is the first time we've entered the session.
   // We obtain it by calling the initializeAgent() method.
-  if (!translatorAID) translatorAID = await iAgent.initAgent('translatorAID', 'Simple' ,'TranslatorAI');
+  if (!translatorAID) translatorAID = await iAgent.initAgent('translatorAID');
   await iAgent.fixModelSystem(translatorAID, system, parameters);
 
   // We display the conversation ID in the console

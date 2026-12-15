@@ -1,10 +1,10 @@
-<link rel="stylesheet" href="/css/users.css">    
+<link rel="stylesheet" href="/users/css/users.css">    
     <%- contentFor('scripts') %>
-    <script type="text/javascript" src="js/users.js"></script>
+    <script type="text/javascript" src="/users/js/users.js"></script>
     <%- -%>
 
     <%- contentFor('body') %>
-    <h1>User panel (<span id="users-count"><%= usersList.length %></span>)</h1>
+    <h1 class="title">User panel (<span id="users-count"><%= usersList.length %></span>)</h1>
     <p>Team Member management :</p>
     <button id="btn-toggle-status" data-showing-active="true">
         Show Inactive Users
