@@ -1,6 +1,85 @@
-body { font-family: Arial, sans-serif; margin: 5px; background-color: #fafafa; }
-main { padding: 1rem; font-family: sans-serif; }
-.contenedor { background: white; padding: 1px; border-radius: 2px; box-shadow: 0 1px 1px rgba(0,0,0,0.1); height : 650px}
-p { font-size: 18px; color: #666; }
-a { display: inline-block; margin-top: 5px; padding: 10px 20px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; }
-a:hover { background-color: #2980b9; }
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Barra de navegación superior fija */
+nav {
+    flex-shrink: 0;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.65rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    z-index: 10;
+}
+
+nav a {
+    display: inline-block;
+    padding: 0.4rem 0.75rem;
+    background-color: #f8fafc;
+    color: #334155;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: 1px solid #e2e8f0;
+    transition: all 0.15s ease;
+}
+
+nav a:hover,
+nav a.active {
+    background-color: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+}
+
+/* Área central flexible */
+main {
+    flex: 1;
+    min-height: 0;
+    padding: 1.25rem;
+    display: flex;
+    justify-content: center;
+}
+
+/* Contenedor principal tipo SPA con scroll interno */
+.contenedor {
+    background: #ffffff;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    padding: 1.5rem;
+    overflow-y: auto;
+}
+/* Pie de página fijo */
+footer {
+    flex-shrink: 0;
+    text-align: center;
+    padding: 0.6rem 1rem;
+    color: #64748b;
+    font-size: 0.8rem;
+    border-top: 1px solid #e2e8f0;
+    background-color: #ffffff;
+}
+
+footer p {
+    margin: 0;
+}

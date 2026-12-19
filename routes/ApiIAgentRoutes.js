@@ -1,8 +1,6 @@
 const ApiIAgentController = require('../MVC/controllers/apiIAgentController');
 
 const express = require('express');
-
-// Create a modular and isolated router in Express
 const router = express.Router();
 
 const apiIAgentController = new ApiIAgentController();

@@ -1,6 +1,3 @@
-// Loads environment variables from a secret file named .env into the Node.js process.env object
-require('dotenv').config();
-
 // Import Express.js, the most popular web framework for Node.js.
 const express = require('express');
 
@@ -30,8 +27,9 @@ app.set('views', path.join(__dirname, 'MVC', 'views'));
 // Extract the <style> and <link> elements from the child views to place them in the <head> of the global layout
 app.set("layout extractStyles", true); 
 
+// Disable the template cache in Express, forcing the server to re-read and recompile your view files 
+// (such as .ejs, .pug, or .hbs) from the disk every time a user loads a page.
 app.set('view cache', false);
-
 
 // It is an Express middleware that allows your server to understand and process data received in JSON format.
 app.use(express.json());
@@ -76,14 +74,29 @@ app.use('/home', express.static(path.join(__dirname, 'public')));
 // We enable the template system (Layouts) to have a common base design.
 app.use(expressLayouts); 
 
-// To allow client-side code to access server-side variables
-// F5_CLOSE_SESSION is sent as a boolean—true, provided it is not implicitly false
+// Create a public shortcut (alias) so that your web pages in the browser can load the Three.js library files 
+// directly from your node_modules folder using the URL /three/...
+// This is used for the Character Movement application.
+app.use('/three', express.static(path.join(__dirname, 'node_modules/three')));
+
+// To allow EJS templates to access server-side configuration variables
+// F5_CLOSE_SESSION is sent as a boolean (true unless explicitly set to 'false' in .env)
+// They are available inside any .ejs template via <%= ... %>
 app.use((req, res, next) => {
     res.locals.F5_CLOSE_SESSION = process.env.F5_CLOSE_SESSION !== 'false';
+    res.locals.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT = process.env.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT;
     next();
 });
 
-app.use('/three', express.static(path.join(__dirname, 'node_modules/three')));
+
+// Segun ultimas modificaciones se puede eliminar lo comento para hacer pruebas y ya lo quitaré
+// // Allows client-side JS to retrieve these two environment variables via fetch('/api/config')
+// app.get('/api/config', (req, res) => {
+//   res.json({
+//     F5_CLOSE_SESSION: process.env.F5_CLOSE_SESSION,
+//     EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT: process.env.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT
+//   });
+// });
 
 // Loads and connects the main router (route aggregator from the routes folder)
 // The home route is managed via an WebRoutes.js file located within ./routes
@@ -106,7 +119,7 @@ app.use('/speechAI/api', ApiRoutes);
 app.use('/translatorAI/api', ApiRoutes);
 app.use('/urlchatAI/api', ApiRoutes);
 app.use('/users/api', ApiRoutes);
-app.use('/users/home', ApiRoutes);
+app.use('/home/api', ApiRoutes);
 
 const ApiIAgentRoutes = require('./routes/ApiIAgentRoutes');
 app.use('/api/iagent', ApiIAgentRoutes); 
@@ -142,8 +155,6 @@ app.use('/urlchatAI/api/audioscribe', ApiAudioScribeRoutes);
 app.use('/users/api/audioscribe', ApiAudioScribeRoutes);
 app.use('/home/api/audioscribe', ApiAudioScribeRoutes);
 
-
-
 // It serves to efficiently silence the automatic requests that web browsers make when looking for your website's icon (the favicon).
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
@@ -153,37 +164,27 @@ app.get('/force-error', (req, res, next) => {
     return next(new Error(finalMessage));
 });
 
-app.get('/api/config', (req, res) => {
-  res.json({
-    F5_CLOSE_SESSION: process.env.F5_CLOSE_SESSION,
-    EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT: process.env.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT
-  });
-});
 
+/* Error handling middlewares; MUST ALWAYS be placed at the very end of app.js */
 
-
-// Code for error page; ALWAYS at the end of app.js
-
-// Middleware to handle not-found routes (404)
-// Since it has three parameters (req, res, next), Express treats it as a standard middleware in the chain.
-// By placing it at the very end of your routes file, if no preceding route has responded to the request, 
-// the code execution naturally reaches this block.
-// Since no route matches, you confirm that the page does not exist and return a 404 status.. */
+// Middleware to handle 404 (Not Found) errors.
+// Because it has 3 parameters (req, res, next) and no specific route path, Express treats it 
+// as a regular fallback middleware. If no previous route matches the request and sends a response, 
+// execution naturally reaches this point, returning a 404 status.
 app.use((req, res, next) => {
     const errorCode = 404;
     res.status(404).render('error', {
         title: `Error ${errorCode}`,
-        errorCode : 404,
+        errorCode: 404,
         message: "We're sorry, the page you are looking for does not exist."
     });
 });
 
-// General server error handling middleware (500)
-// When you use `throw` or pass an error object to `next(error)`, Express stops the application's normal execution 
-// and jumps directly to the first middleware that has exactly four parameters.
-// This four-argument function explicitly tells Express: "I am a server error handler."
-// Any internal server error, database crash, or manually thrown exception with throw triggers this special mechanism. 
-// Express will ignore all normal middlewares (including 404)
+// Global error-handling middleware (500 Internal Server Error).
+// Defining 4 parameters (err, req, res, next) tells Express this is a dedicated error handler.
+// It is triggered whenever an error is passed to `next(err)` (e.g., inside a try/catch block) 
+// or when a synchronous `throw` occurs. Express immediately bypasses all remaining regular 
+// routes and middlewares (including the 404 handler above) and jumps directly here.
 app.use((err, req, res, next) => {
     const errorCode = 500;
     res.status(500).render('error', {
@@ -193,5 +194,9 @@ app.use((err, req, res, next) => {
         layout: 'layout' 
     });
 });
+
+
+// When no endpoint responds, it enters the first of the two blocks.
+// If `next(err)` is included within the `catch` blocks, the code would proceed to the second block.
 
 module.exports = app;

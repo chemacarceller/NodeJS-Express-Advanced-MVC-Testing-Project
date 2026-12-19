@@ -1,6 +1,5 @@
-// Import for handling AJAX requests
 const UserService = require('../services/userService');
-const say = require('say');
+//const say = require('say');
 
 class ApiController {
 
@@ -19,20 +18,21 @@ class ApiController {
         }
     }
 
-    async reproduce(req, res) {
-        const { text } = req.body;
-        console.log(`[Server] Request received to play: "${text}"`);
+    // // This is for investigating audio acquisition and playback from the server
+    // async reproduce(req, res) {
+    //     const { text } = req.body;
+    //     console.log(`[Server] Request received to play: "${text}"`);
 
-        say.speak(text, null, 1.0, (err) => {
-            if (err) {
-                console.error("Error in say.speak:", err);
-                if (!res.headersSent) return res.status(500).json({ error: "Unable to play" });
-                return;
-            }
-            console.log("[Server] Playback finished.");
-        });
-        res.json({ success: true, message: "Playing sound on the server" });
-    }
+    //     say.speak(text, null, 1.0, (err) => {
+    //         if (err) {
+    //             console.error("Error in say.speak:", err);
+    //             if (!res.headersSent) return res.status(500).json({ error: "Unable to play" });
+    //             return;
+    //         }
+    //         console.log("[Server] Playback finished.");
+    //     });
+    //     res.json({ success: true, message: "Playing sound on the server" });
+    // }
 
 }
 

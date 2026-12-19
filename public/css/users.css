@@ -1,4 +1,168 @@
-div#users-container { display: grid; gap: 1rem; margin-top: 1rem; font-family: "sans-serif" }
-div#users-container div { padding: 1rem; border: 1px solid #ccc; border-radius: 8px;}
-div#users-container div span { color: #666;}
-div.contenedor button { padding: 0.5rem 1rem; cursor: pointer; margin-bottom: 1rem; }
+:root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --radius: 12px;
+}
+
+.users-dashboard {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* Cabecera superior */
+.users-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.25rem;
+}
+
+.title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #dbeafe;
+    color: #1e40af;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+}
+
+/* Botón de alternar usuarios activos/inactivos */
+div.contenedor button#btn-toggle-status,
+.btn-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    margin: 0;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-main);
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+div.contenedor button#btn-toggle-status:hover,
+.btn-filter:hover {
+    background-color: #e2e8f0;
+}
+
+/* Cambio visual automático cuando JS cambia data-showing-active="false" */
+div.contenedor button#btn-toggle-status[data-showing-active="false"] {
+    background-color: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+}
+
+div.contenedor button#btn-toggle-status[data-showing-active="false"]:hover {
+    background-color: var(--primary-hover);
+}
+
+.btn-filter .icon {
+    width: 18px;
+    height: 18px;
+}
+
+/* Cuadrícula responsiva de usuarios al 100% de ancho */
+div#users-container {
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1rem;
+    margin-top: 0;
+    font-family: inherit;
+}
+
+/* Tarjeta individual de cada usuario (compatible con el innerHTML de users.js) */
+div#users-container > div {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: 10px;
+    padding: 1.15rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    font-size: 0.9rem;
+    color: transparent; /* Oculta los guiones sueltos " — " sin romper el texto de strong y span */
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+div#users-container > div:hover {
+    background-color: var(--surface);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+}
+
+/* Nombre e ID */
+div#users-container > div strong {
+    color: var(--text-main);
+    font-size: 1rem;
+    font-weight: 600;
+    display: block;
+}
+
+/* Email (primer span) */
+div#users-container > div span:first-of-type {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    word-break: break-all;
+}
+
+/* Rol (segundo span convertido en etiqueta) */
+div#users-container > div span:last-of-type {
+    align-self: flex-start;
+    margin-top: 0.25rem;
+    background-color: #e2e8f0;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+}
+
+/* Cambio de color de borde en tarjetas cuando se muestran inactivos */
+.users-dashboard:has(#btn-toggle-status[data-showing-active="false"]) div#users-container > div {
+    border-left-color: #94a3b8;
+    opacity: 0.9;
+}

@@ -3,17 +3,62 @@
 <script type="module" src="/speechAI/js/speechAI.js"></script>
 <%- contentFor('body') %>
 
-    <h2>Speech to Text AI</h2>
-    <p>Press the button to start speaking and fill in the text field.</p>
+<div class="speech-dashboard">
+    <!-- Tarjeta 1: Speech to Text -->
+    <section class="ai-card">
+        <div class="card-header">
+            <div class="header-title">
+                <span class="badge badge-input">Input</span>
+                <h2>Speech to Text AI</h2>
+            </div>
+            <p class="subtitle">Press the microphone button to start speaking and fill in the text field.</p>
+        </div>
 
-    <div class="voice-container">
-        <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="8" cols="128"></textarea>&nbsp;
-        <button id="btnVoice" class="btn-mic"><span id="estado-mic">Start Dictation</span></button>&nbsp;&nbsp;&nbsp;
-        <button id="btnSend" class="btn-mic"><span id="estado-send">Send</span></button>
-    </div>
-    <h2>Text to Speech AI</h2>
-    <p>Text To Voice Enabled : <input id="Text2Voice" type="checkbox" /></p>
-    <p>Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set</p>
-    <div class="voice-container">
-        <textarea id="outputResponse" disabled placeholder="Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set" rows="8" cols="128"></textarea>
-    </div>
+        <div class="voice-container">
+            <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="6"></textarea>
+            
+            <div class="action-bar">
+                <button id="btnVoice" type="button" class="btn btn-mic">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line x1="12" y1="19" x2="12" y2="23"></line>
+                        <line x1="8" y1="23" x2="16" y2="23"></line>
+                    </svg>
+                    <span id="estado-mic">Start Dictation</span>
+                </button>
+
+                <button id="btnSend" type="button" class="btn btn-send">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                    <span id="estado-send">Send</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tarjeta 2: Text to Speech -->
+    <section class="ai-card">
+        <div class="card-header header-flex">
+            <div>
+                <div class="header-title">
+                    <span class="badge badge-output">Output</span>
+                    <h2>Text to Speech AI</h2>
+                </div>
+                <p class="subtitle">Listen to the AI response automatically when voice output is enabled.</p>
+            </div>
+
+            <label class="toggle-control" for="Text2Voice">
+                <span class="toggle-label">Text To Voice</span>
+                <input id="Text2Voice" type="checkbox" />
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+
+        <div class="voice-container">
+            <textarea id="outputResponse" disabled placeholder="The AI response will appear here..." rows="6"></textarea>
+        </div>
+    </section>
+</div>

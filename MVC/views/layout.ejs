@@ -2,18 +2,54 @@
 <html lang="es">
     <head>
         <meta charset="UTF-8">
-        <title><%= title %></title>
+        <title><%= typeof title !== 'undefined' ? title : 'My Testing Web Site' %></title>
         <link rel="stylesheet" href="/css/layout.css">
 <% if (typeof style !== 'undefined' && style) { -%>
     <%- style %>
 <% } -%>
-        <%- defineContent('scripts') %>
 
         <script type="text/javascript">
-            const [navigationEntry] = performance.getEntriesByType('navigation');
-            const isReloading = navigationEntry && navigationEntry.type === 'reload';
-            const f5CloseSession = <%= F5_CLOSE_SESSION %>;
-            if (isReloading && f5CloseSession) sessionStorage.clear();
+
+            // We extract the variables exposed by the server also we add the IS_RELOADING variable
+            const [navEntry] = performance.getEntriesByType('navigation');
+            const isReloading = Boolean(navEntry && navEntry.type === 'reload');
+
+            window.APP_CONFIG = {
+                F5_CLOSE_SESSION: <%= typeof locals.F5_CLOSE_SESSION !== 'undefined' ? Boolean(locals.F5_CLOSE_SESSION) : false %>,
+                EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT: <%= Number(locals.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000 %>,
+                IS_RELOADING: isReloading
+            };
+
+            // When the app starts is it a reload
+            if (window.APP_CONFIG.IS_RELOADING) {
+
+                // We check if a restart occurred and if there is a pending shutdown request, in order to cancel it.
+                const wasClosureNotified = sessionStorage.getItem('pendingClosureNotify') === 'true';
+                sessionStorage.removeItem('pendingClosureNotify');
+
+                // If a session termination is configured upon startup to close session by reloading, we clear the sessionStorage.
+                if (window.APP_CONFIG.F5_CLOSE_SESSION) sessionStorage.clear();
+                else if (wasClosureNotified) {
+        
+                    // This is a page reload (via F5 or the browser button), and we do NOT want to log out.
+                    // We retrieve the IDs that persist in sessionStorage and cancel the logout process in Node.js.
+                    const idsToKeep = [
+                        sessionStorage.getItem('speechAID'),
+                        sessionStorage.getItem('translatorAID')
+                    ].filter(Boolean);
+
+                    // Only if there are sessions to cancel the close process
+                    if (idsToKeep.length > 0) {
+
+                        fetch('/api/iagent/closure-cancel', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ event: 'page_reload', activeSessionIds: idsToKeep }),
+                            keepalive: true
+                        }).catch(() => {});
+                    }
+                }
+            }
         </script>
 
         <script type="module" src="/js/layout.js"></script>
@@ -23,7 +59,7 @@
         &nbsp;&nbsp;&nbsp;<a href="/rollplayeditor">Roll Play Editor</a>&nbsp;&nbsp;&nbsp;<a href="/rubriceditor">Rubric Editor</a>&nbsp;&nbsp;&nbsp;<a href="/rollplayAI">Roll Play AI</a>
         &nbsp;&nbsp;&nbsp;<a href="/rubricAI">Rubric AI</a>&nbsp;&nbsp;&nbsp;<a href="/audioanalyzerAI">Audio Analyzer AI</a>
         &nbsp;&nbsp;&nbsp;<a href="/pdfanalyzerAI">PDF Analyzer AI</a>&nbsp;&nbsp;&nbsp;<a href="/imageanalyzerAI">Image Analyzer AI</a>
-        &nbsp;&nbsp;&nbsp;<a href="/characterAI">Character Animations AI</a>&nbsp;&nbsp;&nbsp;<a href="/lightbulbAI">Colored Light Bulb AI</a></a>&nbsp;&nbsp;&nbsp;<a href="/urlchatAI">URL Chat AI</a>
+        &nbsp;&nbsp;&nbsp;<a href="/characterAI">Character Animations AI</a>&nbsp;&nbsp;&nbsp;<a href="/lightbulbAI">Colored Light Bulb AI</a>&nbsp;&nbsp;&nbsp;<a href="/urlchatAI">URL Chat AI</a>
         </nav>
         <main>
             <div class="contenedor">
@@ -33,5 +69,6 @@
         <footer>
             <p>© 2026 My Testing Web Site</p>
         </footer>
+        <%- defineContent('scripts') %>
     </body>
 </html>

@@ -1,14 +1,28 @@
-<link rel="stylesheet" href="/users/css/users.css">    
-    <%- contentFor('scripts') %>
-    <script type="text/javascript" src="/users/js/users.js"></script>
-    <%- -%>
+<link rel="stylesheet" href="/users/css/users.css">
+<%- contentFor('scripts') %>
+<script type="text/javascript" src="/users/js/users.js"></script>
 
-    <%- contentFor('body') %>
-    <h1 class="title">User panel (<span id="users-count"><%= usersList.length %></span>)</h1>
-    <p>Team Member management :</p>
-    <button id="btn-toggle-status" data-showing-active="true">
-        Show Inactive Users
-    </button>
+<%- contentFor('body') %>
+<div class="users-dashboard">
+    <header class="users-header">
+        <div>
+            <div class="header-title">
+                <h1 class="title">User Panel</h1>
+                <span id="users-count" class="count-badge"><%= usersList.length %></span>
+            </div>
+            <p class="subtitle">Team Member management and status directory</p>
+        </div>
+
+        <button id="btn-toggle-status" type="button" class="btn-filter" data-showing-active="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>Show Inactive Users</span>
+        </button>
+    </header>
 
     <div id="users-container">
 <% usersList.forEach(user => { -%>
@@ -17,3 +31,4 @@
         </div>
 <% }); -%>
     </div>
+</div>

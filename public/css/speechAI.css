@@ -1,4 +1,254 @@
+:root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --danger: #dc2626;
+    --danger-glow: rgba(220, 38, 38, 0.35);
+    --surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --radius: 12px;
+}
+
+/* Grid de 2 columnas que llena el alto del contenedor SPA */
+.speech-dashboard {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    align-items: stretch;
+}
+
+.ai-card {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.card-header {
+    margin-bottom: 1.25rem;
+}
+
+.header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+
+.header-title h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* Etiquetas Input / Output */
+.badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+}
+
+.badge-input {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.badge-output {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+/* Contenedor de textarea y botones */
+.voice-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.voice-container textarea {
+    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 1rem;
+    font-family: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--text-main);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    resize: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.voice-container textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.voice-container textarea:disabled {
+    background-color: var(--surface);
+    color: #334155;
+    cursor: default;
+}
+
+/* Barra de botones inferior */
+.action-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn .icon {
+    width: 18px;
+    height: 18px;
+}
+
+.btn-mic {
+    background-color: var(--surface);
+    color: var(--text-main);
+    border-color: var(--border);
+}
+
+.btn-mic:hover {
+    background-color: #e2e8f0;
+}
+
+.btn-send {
+    background-color: var(--primary);
+    color: #ffffff;
+}
+
+.btn-send:hover {
+    background-color: var(--primary-hover);
+    transform: translateY(-1px);
+}
+
+/* Estado grabando (.hearing aplicado desde JS) */
+.btn-mic.hearing,
 .hearing {
-    background-color: rgb(189, 10, 10);
-    color : white;
+    background-color: var(--danger);
+    color: #ffffff;
+    border-color: var(--danger);
+    animation: pulse-recording 1.6s infinite;
+}
+
+.btn-mic.hearing:hover {
+    background-color: #b91c1c;
+}
+
+@keyframes pulse-recording {
+    0% { box-shadow: 0 0 0 0 var(--danger-glow); }
+    70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+}
+
+/* Interruptor Switch para #Text2Voice */
+.toggle-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    cursor: pointer;
+    user-select: none;
+    background: var(--surface);
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+}
+
+.toggle-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-main);
+}
+
+.toggle-control input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    background-color: #cbd5e1;
+    border-radius: 999px;
+    transition: background-color 0.25s;
+}
+
+.toggle-slider::before {
+    content: "";
+    position: absolute;
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    border-radius: 50%;
+    transition: transform 0.25s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.toggle-control input:checked + .toggle-slider {
+    background-color: var(--primary);
+}
+
+.toggle-control input:checked + .toggle-slider::before {
+    transform: translateX(18px);
+}
+
+/* Adaptación a pantallas estrechas o móviles */
+@media (max-width: 850px) {
+    .speech-dashboard {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+
+    .voice-container textarea {
+        min-height: 180px;
+    }
 }

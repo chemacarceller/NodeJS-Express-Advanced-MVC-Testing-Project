@@ -18,62 +18,56 @@ const inputEvent = new Event('input', { bubbles: true });
 // The init function is triggered when the page loads
 async function init() {
 
-  // We get the conversation ID
-  let speechAID = sessionStorage.getItem('speechAID');
+    let speechAID = sessionStorage.getItem('speechAID');
 
-  // If we haven't obtained the conversation ID, it means this is the first time we've entered the session.
-  // We obtain it by calling the initializeAgent() method.
-  if (!speechAID) speechAID = await iAgent.initAgent('speechAID', 'Normal'); 
+    if (!speechAID) speechAID = await iAgent.initAgent('speechAID', 'Normal');
 
-  // We display the conversation ID in the console
-  console.log("=> speechAI.js... speechAID = " + speechAID);
+    console.log("=> speechAI.js... speechAID = " + speechAID);
 
-  // Accessing environment variables
-  let config = {};
-  try {
+    // We read directly from window.APP_CONFIG (without a fetch to /api/config)
+    const timeoutMs = Number(window.APP_CONFIG?.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000;
 
-    const response = await fetch('/api/config');
-    config = await response.json();
-  
-    const timeoutMs = config?.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT ? parseInt(config.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT, 10) : 10000;
+    let isUnloading = false;
+    window.addEventListener('beforeunload', () => { isUnloading = true; });
+    window.addEventListener('pagehide', () => { isUnloading = true; });
 
     const sessionExpiredTimeoutSpeechAI = setInterval(async () => {
-      try {
 
-        const response = await fetch('/api/iagent/expired-session-consult',{
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId : speechAID })
-        });
+        if (isUnloading) return;
 
-        const data = await response.json();
+        try {
 
-        // Final part: Here, any potential error is received and passed to the catch block
-        if (!response.ok) {
-          throw new Error(data.error + " : " + data.details)
-        }
+            const response = await fetch('/api/iagent/expired-session-consult', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: speechAID })
+            });
 
-        // If no error has occurred, check the response status to determine whether or not the session has expired.
-        // Unlike cases where an error occurs—in which the error is provided via `data.error` and `data.details`—here, the message is provided via `data.msg`.
-        if (data.status === 'expired') {
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error + " : " + data.details);
+            }
+
+            if (data.status === 'expired') {
+                clearInterval(sessionExpiredTimeoutSpeechAI);
+                sessionStorage.clear();
+                if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
+                window.onbeforeunload = null;
+                window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
+            }
+        } catch (error) {
+            if (isUnloading || error.name === 'AbortError' || error.message.includes('Failed to fetch')) {
+                return;
+            }
+
             clearInterval(sessionExpiredTimeoutSpeechAI);
-            sessionStorage.clear();
             if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
-            window.onbeforeunload = null; 
-            window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
+            window.onbeforeunload = null;
+            window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
         }
-      } catch (error) {
-        if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
-        window.onbeforeunload = null; 
-        window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
-      }
     }, timeoutMs);
-    
-  } catch (error) {
-    console.error("Could not load the constants from the .env file: ", error);
-  }  
 }
-
 
 document.addEventListener('DOMContentLoaded', async () => {
 

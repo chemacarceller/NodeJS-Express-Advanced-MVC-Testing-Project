@@ -9,14 +9,14 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 var app = require('../app');
-var debug = require('debug')('AMNV:server');
+var debug = require('debug')('AMVC_Testing:server');
 var http = require('http');
 
 /**
  * Get port from environment and store in Express.
  */
 
-var port = normalizePort(process.env.THIS_PORT || '4503');
+var port = normalizePort(process.env.THIS_PORT || '4501');
 app.set('port', port);
 
 /**

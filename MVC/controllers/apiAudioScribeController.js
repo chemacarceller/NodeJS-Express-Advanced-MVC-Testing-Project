@@ -13,12 +13,22 @@ class ApiAudioScribeController {
     static #SCRIPT_PATH = path.resolve('python/transcribe.py');
     static #ALLOWED_EXT = /\.(mp3|wav|m4a|ogg|webm|flac|aac|mp4)$/i;
 
+    // Both `static { ... }` blocks execute exactly once when Node.js reads and defines the class (upon application startup 
+    // and the initial loading of the file), following the order in which they are written—from top to bottom:
+    // The first block executes: it checks whether the `#UPLOAD_DIR` directory exists and creates it if it does not.
+    // Immediately afterward, the second block executes: it triggers an initial cleanup of old files (`this.#cleanOldUploads(24)`) 
+    // and sets up a recurring hourly timer.
     static { 
-        if (!fs.existsSync(this.#UPLOAD_DIR)) {
-            fs.mkdirSync(this.#UPLOAD_DIR, { recursive: true }); 
-        }
+        if (!fs.existsSync(this.#UPLOAD_DIR)) fs.mkdirSync(this.#UPLOAD_DIR, { recursive: true }); 
+    }
+    static {
+        this.#cleanOldUploads(24);
+        setInterval(() => {
+            this.#cleanOldUploads(24);
+        }, 60 * 60 * 1000).unref();
     }
 
+    
     // Single reusable Multer instance
     static #upload = multer({
         storage: multer.diskStorage({
@@ -39,6 +49,31 @@ class ApiAudioScribeController {
     }).single('audioFile');
 
 
+    static async #cleanOldUploads(maxAgeHours = 24) {
+
+        const maxAgeMs = maxAgeHours * 60 * 60 * 1000;
+        const now = Date.now();
+
+        try {
+
+            const files = await fs.promises.readdir(ApiAudioScribeController.#UPLOAD_DIR);
+
+            for (const file of files) {
+
+                const filePath = path.join(ApiAudioScribeController.#UPLOAD_DIR, file);
+                const stats = await fs.promises.stat(filePath).catch(() => null);
+
+                if (stats && stats.isFile() && (now - stats.mtimeMs > maxAgeMs)) {
+                    await fs.promises.unlink(filePath).catch(() => {});
+                    console.log(`🧹 Old temporary file deleted (>24h): ${file}`);
+                }
+            }
+        } catch (err) {
+            console.error('⚠️ Error while cleaning up old files in UPLOAD_DIR:', err.message);
+        }
+    }
+
+
     // Private properties to queue GPU tasks sequentially, track the active file, and allow job cancellation
     #queue = Promise.resolve();
     #activeFile = null;
@@ -47,9 +82,9 @@ class ApiAudioScribeController {
 
     constructor() {
         // Methods exposed by this API
+        this.getStatus = this.getStatus.bind(this);
         this.transcribe = this.transcribe.bind(this);
         this.uploadAudioFile = this.uploadAudioFile.bind(this);
-        this.getStatus = this.getStatus.bind(this);
         this.abortTranscription = this.abortTranscription.bind(this);
     }
 
@@ -130,24 +165,101 @@ class ApiAudioScribeController {
     }
 
 
-    // Spawns the Python WhisperX script for the given audio file and returns its stdout output as a Promise
-    #executeWhisper(audioPath, job) {
+    // Function that executes the transcription, either via the `transcribe.py` file within a Python virtual environment created for the project 
+    // or by calling the REST API (FastAPI) hosted in a dedicated container depending on TRANSCRIPTION_MODE
+    #executeWhisper = process.env.TRANSCRIPTION_MODE === 'FastAPI'
+    ? async (audioPath, job, maxRetries = 3) => {
 
-        return new Promise((resolve, reject) => {
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+
+            if (job.aborted) throw new Error('ABORTED');
+
+            const abortController = new AbortController();
+            job.abort = () => {
+                job.aborted = true;
+                abortController.abort();
+            };
+
+            try {
+
+                const fileBuffer = await fs.promises.readFile(audioPath);
+                const formData = new FormData();
+                formData.append('file', new Blob([fileBuffer]), path.basename(audioPath));
+
+                const signal = AbortSignal.any([
+                    abortController.signal,
+                    AbortSignal.timeout(300000)
+                ]);
+
+                const response = await fetch(process.env.SPARK_WHISPER_URL, {
+                    method: 'POST',
+                    headers: {
+                        'X-API-Key': process.env.SPARK_API_KEY,
+                        'Connection': 'close' // Evita sockets muertos en Node
+                    },
+                    body: formData,
+                    signal
+                });
+
+                if (!response.ok) {
+                    const errorDetail = await response.text();
+                    throw new Error(`Spark API error (${response.status}): ${errorDetail}`);
+                }
+
+                const result = await response.json();
+                return JSON.stringify(result);
+
+            } catch (err) {
+                if (err.name === 'AbortError' || job.aborted) throw new Error('ABORTED');
+
+                const netErrors = ['EPIPE', 'ECONNREFUSED', 'ECONNRESET'];
+                const isNetworkDrop = netErrors.includes(err.cause?.code);
+
+                if (isNetworkDrop && attempt < maxRetries) {
+                    console.warn(`⚠️ Container unavailable (${err.cause.code}). Retrying (${attempt}/${maxRetries}) in 5s...`);
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    continue;
+                }
+
+                if (isNetworkDrop) {
+                    const serviceErr = new Error('The transcription service is temporarily unavailable. Please try again.');
+                    serviceErr.code = 'SERVICE_UNAVAILABLE';
+                    throw serviceErr;
+                }
+
+                throw err;
+
+            } finally {
+                
+                job.abort = null;
+            }
+        }
+    }
+    : (audioPath, job) => {
+
+            // Spawns the Python WhisperX script for the given audio file and returns its stdout output as a Promise
+            // Version with a Python script for audio transcription
+
+            return new Promise((resolve, reject) => {
 
             if (job.aborted) return reject(new Error('ABORTED'));
 
-            const pythonProcess = spawn(
+            const pythonProcess = spawn(            
                 ApiAudioScribeController.#PYTHON_PATH,
-                [ApiAudioScribeController.#SCRIPT_PATH, audioPath]
+                [ApiAudioScribeController.#SCRIPT_PATH, audioPath],
+                { env: { ...process.env, PYTHONIOENCODING: 'utf8' } }
             );
+
+            pythonProcess.stdout.setEncoding('utf8');
+            pythonProcess.stderr.setEncoding('utf8');
+
             job.process = pythonProcess;
 
             let textOutput = '';
             let errors = '';
 
-            pythonProcess.stdout.on('data', (data) => { textOutput += data.toString(); });
-            pythonProcess.stderr.on('data', (data) => { errors += data.toString(); });
+            pythonProcess.stdout.on('data', (data) => { textOutput += data; });
+            pythonProcess.stderr.on('data', (data) => { errors += data; });
 
             pythonProcess.on('error', (err) => {
                 reject(new Error(`The Python process could not be started : ${err.message}`));
@@ -163,10 +275,13 @@ class ApiAudioScribeController {
                 }
                 resolve(textOutput.trim());
             });
-        });
-    }
+        });        
+    };
 
 
+
+
+    
 
 
     // --- PUBLIC METHODS (ENDPOINTS) ---
@@ -180,7 +295,9 @@ class ApiAudioScribeController {
 
     // Uploads an audio file to the server
     uploadAudioFile(req, res) {
+
         ApiAudioScribeController.#upload(req, res, (err) => {
+
             if (err instanceof multer.MulterError) {
                 return res.status(400).json({ error: `Upload error : ${err.message}` });
             }
@@ -193,8 +310,7 @@ class ApiAudioScribeController {
 
             return res.status(200).json({
                 message: 'Audio uploaded successfully',
-                filename: req.file.filename,
-                path: req.file.path
+                filename: req.file.filename
             });
         });
     }
@@ -202,17 +318,19 @@ class ApiAudioScribeController {
 
     // Validates the audio file, queues its WhisperX transcription, formats the output as dialogue, and cleans up the file afterward
     async transcribe(req, res) {
+
         const { filename } = req.body;
         if (!filename) return res.status(400).json({ error: 'The filename was not received.' });
 
         const uniqueName = path.basename(filename);
         const fullAudioPath = path.join(ApiAudioScribeController.#UPLOAD_DIR, uniqueName);
 
-        if (!fs.existsSync(fullAudioPath)) {
-            return res.status(404).json({ error: 'The audio file name does not exist on the server.' });
-        }
+        if (!fs.existsSync(fullAudioPath)) return res.status(404).json({ error: 'The audio file does not exist on the server. Please upload it again.' });
+
+        let shouldDeleteFile = false;
 
         try {
+
             console.log(`🕒 Audio in queue : ${uniqueName}`);
 
             const jsonStringTranscription = await this.#enqueue(uniqueName, (job) => {
@@ -227,6 +345,8 @@ class ApiAudioScribeController {
             const jsonResult = JSON.parse(jsonStringTranscription.substring(jsonStart, jsonEnd + 1));
             const formattedDialogue = this.#formatTranscriptionAsDialogue(jsonResult);
 
+            shouldDeleteFile = true;
+
             return res.json({
                 success: true,
                 transcription: formattedDialogue,
@@ -234,14 +354,30 @@ class ApiAudioScribeController {
             });
 
         } catch (error) {
-            if (error.message === 'ABORTED') return res.status(499).json({ aborted: true, message: 'Transcription cancelled by the user.' });
-            console.error('❌ Error in /transcribe:', error);
+
+            if (error.message === 'ABORTED' || error.name === 'TimeoutError') {
+                shouldDeleteFile = true;
+                return res.status(499).json({ aborted: true, message: 'Transcription cancelled by the user.' });
+            }
+
+            console.error('❌ Error in /transcribe:', error.message);
+
+            if (error.code === 'SERVICE_UNAVAILABLE') {
+                return res.status(503).json({ 
+                    error: error.message,
+                    retryable: true 
+                });
+            }
+
             return res.status(500).json({ error: error.message || 'Internal error while processing audio with Whisper.' });
+
         } finally {
+
             this.#jobs.delete(uniqueName);
-            fs.promises.unlink(fullAudioPath).catch(() => {});
+            if (shouldDeleteFile) fs.promises.unlink(fullAudioPath).catch(() => {});
         }
     }
+
     
 
     // Cancels a queued or running transcription job, kills the Python process if active, and deletes the temporary audio file

@@ -3,27 +3,87 @@
 <script type="module" src="/translatorAI/js/translatorAI.js"></script>
 <%- contentFor('body') %>
 
-    <h2>Translator AI</h2>
-    <p>Press the button to start speaking and fill in the text field.</p>
-    <p>Select the language in which you want to speak : 
-    <select id="InputLanguageSelector" disabled>
-        <option value="es-ES">Spanish</option>
-    </select></p>
-    <div class="voice-container">
-        <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="8" cols="128"></textarea>&nbsp;
-        <button id="btnVoice" class="btn-mic"><span id="estado-mic">Start Dictation</span></button>&nbsp;&nbsp;&nbsp;
-        <button id="btnSend" class="btn-mic"><span id="estado-send">Translate</span></button>
-    </div>
-    <h2>Text to Speech AI</h2>
-    <p>Select the language you would like it translated into :
-    <select id="OutputLanguageSelector">
-        <option value="en-EN">English</option>
-        <option value="fr-FR">French</option>
-        <option value="de-DE">German</option>
-        <option value="es-ES">Spanish</option>
-    </select></p>
-    <p>Text To Voice Enabled : <input id="Text2Voice" type="checkbox" /></p>
-    <p>Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set</p>
-    <div class="voice-container">
-        <textarea id="outputResponse" disabled placeholder="Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set" rows="8" cols="128"></textarea>
-    </div>
+<div class="translator-dashboard">
+    <!-- Tarjeta 1: Idioma origen y entrada de texto/voz -->
+    <section class="ai-card">
+        <div class="card-header header-flex">
+            <div>
+                <div class="header-title">
+                    <span class="badge badge-input">Source</span>
+                    <h2>Translator AI</h2>
+                </div>
+                <p class="subtitle">Press the microphone button to start speaking or type your text.</p>
+            </div>
+
+            <div class="select-group">
+                <label for="InputLanguageSelector">Speak in:</label>
+                <select id="InputLanguageSelector" class="lang-select" disabled>
+                    <option value="es-ES">Spanish</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="voice-container">
+            <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="6"></textarea>
+            
+            <div class="action-bar">
+                <button id="btnVoice" type="button" class="btn btn-mic">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line x1="12" y1="19" x2="12" y2="23"></line>
+                        <line x1="8" y1="23" x2="16" y2="23"></line>
+                    </svg>
+                    <span id="estado-mic">Start Dictation</span>
+                </button>
+
+                <button id="btnSend" type="button" class="btn btn-send">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 8l6 6"></path>
+                        <path d="M4 14l6-6 2-3"></path>
+                        <path d="M2 5h12"></path>
+                        <path d="M7 2h1"></path>
+                        <path d="M22 22l-5-10-5 10"></path>
+                        <path d="M14 18h6"></path>
+                    </svg>
+                    <span id="estado-send">Translate</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tarjeta 2: Idioma destino, Text to Speech y resultado -->
+    <section class="ai-card">
+        <div class="card-header header-flex">
+            <div>
+                <div class="header-title">
+                    <span class="badge badge-output">Target</span>
+                    <h2>Text to Speech AI</h2>
+                </div>
+                <p class="subtitle">Listen to the translated result automatically when voice is enabled.</p>
+            </div>
+
+            <div class="controls-toolbar">
+                <div class="select-group">
+                    <label for="OutputLanguageSelector">Translate to:</label>
+                    <select id="OutputLanguageSelector" class="lang-select">
+                        <option value="en-EN">English</option>
+                        <option value="fr-FR">French</option>
+                        <option value="de-DE">German</option>
+                        <option value="es-ES">Spanish</option>
+                    </select>
+                </div>
+
+                <label class="toggle-control" for="Text2Voice">
+                    <span class="toggle-label">Text To Voice</span>
+                    <input id="Text2Voice" type="checkbox" />
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="voice-container">
+            <textarea id="outputResponse" disabled placeholder="Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set" rows="6"></textarea>
+        </div>
+    </section>
+</div>
