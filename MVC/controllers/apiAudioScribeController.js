@@ -131,7 +131,7 @@ class ApiAudioScribeController {
 
 
     // Groups consecutive WhisperX segments by speaker into a clean, timestamped dialogue script
-    #formatTranscriptionAsDialogue(whisperResult) {
+    #formatTranscriptionAsDialogue(whisperResult, speakerMap = {}) {
         if (!whisperResult || !Array.isArray(whisperResult.segments)) {
             return "";
         }
@@ -142,7 +142,9 @@ class ApiAudioScribeController {
         let text2Speech = "";
 
         whisperResult.segments.forEach(segment => {
-            const speaker = segment.speaker || "UNKNOWN";
+            const rawSpeaker = segment.speaker || "UNKNOWN";
+            // Reemplaza SPEAKER_00 / SPEAKER_01 por los nombres introducidos si existen
+            const speaker = speakerMap[rawSpeaker] || rawSpeaker;
             const text = segment.text.trim();
 
             if (speaker !== currentSpeaker) {
@@ -165,10 +167,11 @@ class ApiAudioScribeController {
     }
 
 
-    // Function that executes the transcription, either via the `transcribe.py` file within a Python virtual environment created for the project 
-    // or by calling the REST API (FastAPI) hosted in a dedicated container depending on TRANSCRIPTION_MODE
+    // Function that executes the transcription, either via Python script or FastAPI
     #executeWhisper = process.env.TRANSCRIPTION_MODE === 'FastAPI'
-    ? async (audioPath, job, maxRetries = 3) => {
+    ? async (audioPath, job, options = {}, maxRetries = 3) => {
+
+        const { language = 'es', speaker00 = 'SPEAKER_00', speaker01 = 'SPEAKER_01' } = options;
 
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
 
@@ -184,7 +187,14 @@ class ApiAudioScribeController {
 
                 const fileBuffer = await fs.promises.readFile(audioPath);
                 const formData = new FormData();
+
+                const cleanSpeaker00 = speaker00?.trim() || 'SPEAKER_00';
+                const cleanSpeaker01 = speaker01?.trim() || 'SPEAKER_01';
+
                 formData.append('file', new Blob([fileBuffer]), path.basename(audioPath));
+                formData.append('language', language || 'es');
+                formData.append('speaker00', cleanSpeaker00);
+                formData.append('speaker01', cleanSpeaker01);
 
                 const signal = AbortSignal.any([
                     abortController.signal,
@@ -195,7 +205,7 @@ class ApiAudioScribeController {
                     method: 'POST',
                     headers: {
                         'X-API-Key': process.env.SPARK_API_KEY,
-                        'Connection': 'close' // Evita sockets muertos en Node
+                        'Connection': 'close'
                     },
                     body: formData,
                     signal
@@ -230,23 +240,30 @@ class ApiAudioScribeController {
                 throw err;
 
             } finally {
-                
                 job.abort = null;
             }
         }
     }
-    : (audioPath, job) => {
+    : (audioPath, job, options = {}) => {
 
-            // Spawns the Python WhisperX script for the given audio file and returns its stdout output as a Promise
-            // Version with a Python script for audio transcription
+        const { language = 'es', speaker00 = 'SPEAKER_00', speaker01 = 'SPEAKER_01' } = options;
 
-            return new Promise((resolve, reject) => {
+        return new Promise((resolve, reject) => {
 
             if (job.aborted) return reject(new Error('ABORTED'));
 
-            const pythonProcess = spawn(            
+            const cleanSpeaker00 = speaker00?.trim() || 'SPEAKER_00';
+            const cleanSpeaker01 = speaker01?.trim() || 'SPEAKER_01';
+
+            const pythonProcess = spawn(
                 ApiAudioScribeController.#PYTHON_PATH,
-                [ApiAudioScribeController.#SCRIPT_PATH, audioPath],
+                [
+                    ApiAudioScribeController.#SCRIPT_PATH,
+                    audioPath,
+                    language,
+                    cleanSpeaker00,
+                    cleanSpeaker01
+                ],
                 { env: { ...process.env, PYTHONIOENCODING: 'utf8' } }
             );
 
@@ -275,7 +292,7 @@ class ApiAudioScribeController {
                 }
                 resolve(textOutput.trim());
             });
-        });        
+        });
     };
 
 
@@ -319,23 +336,40 @@ class ApiAudioScribeController {
     // Validates the audio file, queues its WhisperX transcription, formats the output as dialogue, and cleans up the file afterward
     async transcribe(req, res) {
 
-        const { filename } = req.body;
+        const { filename, language, speaker00, speaker01 } = req.body;
         if (!filename) return res.status(400).json({ error: 'The filename was not received.' });
+
+        const allowedLanguages = ['es', 'en', 'de', 'fr'];
+        const safeLanguage = allowedLanguages.includes(language) ? language : 'es';
+
+        const safeSpeaker00 = (typeof speaker00 === 'string' && speaker00.trim())
+            ? speaker00.trim().replace(/[\r\n]/g, ' ').slice(0, 50)
+            : 'SPEAKER_00';
+
+        const safeSpeaker01 = (typeof speaker01 === 'string' && speaker01.trim())
+            ? speaker01.trim().replace(/[\r\n]/g, ' ').slice(0, 50)
+            : 'SPEAKER_01';
 
         const uniqueName = path.basename(filename);
         const fullAudioPath = path.join(ApiAudioScribeController.#UPLOAD_DIR, uniqueName);
 
-        if (!fs.existsSync(fullAudioPath)) return res.status(404).json({ error: 'The audio file does not exist on the server. Please upload it again.' });
+        if (!fs.existsSync(fullAudioPath)) {
+            return res.status(404).json({ error: 'The audio file does not exist on the server. Please upload it again.' });
+        }
 
         let shouldDeleteFile = false;
 
         try {
 
-            console.log(`🕒 Audio in queue : ${uniqueName}`);
+            console.log(`🕒 Audio in queue : ${uniqueName} [lang=${safeLanguage}, speakers=${safeSpeaker00}/${safeSpeaker01}]`);
 
             const jsonStringTranscription = await this.#enqueue(uniqueName, (job) => {
                 console.log(`⏳ Transcription and voice recognition : ${uniqueName}...`);
-                return this.#executeWhisper(fullAudioPath, job);
+                return this.#executeWhisper(fullAudioPath, job, {
+                    language: safeLanguage,
+                    speaker00: safeSpeaker00,
+                    speaker01: safeSpeaker01
+                });
             });
 
             const jsonStart = jsonStringTranscription.indexOf('{');
@@ -343,7 +377,12 @@ class ApiAudioScribeController {
             if (jsonStart === -1 || jsonEnd === -1) throw new Error("The Python output does not contain valid JSON.");
 
             const jsonResult = JSON.parse(jsonStringTranscription.substring(jsonStart, jsonEnd + 1));
-            const formattedDialogue = this.#formatTranscriptionAsDialogue(jsonResult);
+
+            const speakerMap = {
+                SPEAKER_00: safeSpeaker00,
+                SPEAKER_01: safeSpeaker01
+            };
+            const formattedDialogue = this.#formatTranscriptionAsDialogue(jsonResult, speakerMap);
 
             shouldDeleteFile = true;
 
@@ -363,9 +402,9 @@ class ApiAudioScribeController {
             console.error('❌ Error in /transcribe:', error.message);
 
             if (error.code === 'SERVICE_UNAVAILABLE') {
-                return res.status(503).json({ 
+                return res.status(503).json({
                     error: error.message,
-                    retryable: true 
+                    retryable: true
                 });
             }
 

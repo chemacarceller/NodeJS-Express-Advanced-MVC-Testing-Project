@@ -16,6 +16,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const abortBtn = document.getElementById('abortBtn');
     const panelTitle = document.getElementById('panelTitle');
 
+    // New configuration elements
+    const languageSelect = document.getElementById('languageSelect');
+    const speaker00Input = document.getElementById('speaker00');
+    const speaker01Input = document.getElementById('speaker01');
+
     // We create the constant for making Audio Scribe requests endpoint up /api/audioscribe
     const URL_PROXY = `${window.location.origin}/audioanalyzerAI/api/audioscribe`;
 
@@ -26,21 +31,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentFileInQueue = null;
 
     // Auxiliary function
-    // Updates an on-screen notification box (statusText) with the corresponding message
     function showStatus(message, type) {
         statusText.textContent = message;
         statusText.className = `au-status ${type}`;
         statusText.style.display = 'block';
     }
 
-    // AddEventListeners...
+    // Helper to enable/disable configuration inputs during transcription
+    function setConfigFieldsDisabled(disabled) {
+        if (languageSelect) languageSelect.disabled = disabled;
+        if (speaker00Input) speaker00Input.disabled = disabled;
+        if (speaker01Input) speaker01Input.disabled = disabled;
+    }
 
-    // The function that handles the change event on the file input type is defined for uploading a file.
-    // Its function is to display a preview of the selected audio and reset the interface to prepare it before a new upload and transcription.
+    // File input change handler
     if (fileInput) {
-
         fileInput.addEventListener('change', () => {
-
             const file = fileInput.files.item(0);
             if (!file) return;
 
@@ -49,12 +55,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             audioPreview.src = URL.createObjectURL(file);
             previewBox.style.display = 'block';
-    
+
             statusText.style.display = 'none';
             transcribeBtn.style.display = 'none';
-
-            //layoutWrapper.classList.remove('has-transcription');
-            //transcriptionText.value = '';
 
             uploadedFileName = null;
 
@@ -63,11 +66,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-
-    // Implements drag and drop functionality over a specific area of ​​the page (dropZone),
-    // directly connecting it to the previous fileInput code so that both methods function exactly the same.
+    // Drag and drop functionality
     if (dropZone) {
-
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
             dropZone.classList.add('dragover');
@@ -88,13 +88,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-
-    // Handles the click on the upload button (uploadBtn), packaging the selected audio file
-    // and sending it via HTTP to the /upload-audio endpoint of the Node.js server (where Multer will receive it)
+    // Upload button click handler
     if (uploadBtn) {
-
         uploadBtn.addEventListener('click', async () => {
-
             const file = fileInput.files.item(0);
             if (!file) {
                 showStatus('Please select an audio file first.', 'error');
@@ -134,16 +130,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         });
     }
-
-
-    // When you press the transcribe button (transcribeBtn), send the name of the uploaded file to the /transcribe endpoint of your backend.
-    // Wait for WhisperX to finish and display the clean dialog in the text area.
-
+    // Transcribe button click handler
     if (transcribeBtn) {
-
         transcribeBtn.addEventListener('click', async () => {
-
             if (!uploadedFileName || isTranscribing) return;
+
+            // Capture language and speaker names
+            const language = languageSelect ? languageSelect.value : 'es';
+            const speaker00 = (speaker00Input && speaker00Input.value.trim()) || 'SPEAKER_00';
+            const speaker01 = (speaker01Input && speaker01Input.value.trim()) || 'SPEAKER_01';
 
             transcriptionText.value = '';
 
@@ -157,6 +152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             isTranscribing = true;
             transcribeBtn.disabled = true;
             if (fileInput) fileInput.disabled = true;
+            setConfigFieldsDisabled(true);
 
             if (abortBtn) {
                 abortBtn.style.display = 'inline-block';
@@ -164,17 +160,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
 
             layoutWrapper.classList.add('has-transcription');
-            
             transcriptionText.value = 'Transcribing audio, please wait...';
 
-            if (fileInput) fileInput.disabled = true;
             if (dropZone) dropZone.style.pointerEvents = 'none';
             if (typeof uploadBtn !== 'undefined' && uploadBtn) uploadBtn.disabled = true;
 
             const transcribePromise = fetch(`${URL_PROXY}/transcribe`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ filename: myFileName }),
+                body: JSON.stringify({
+                    filename: myFileName,
+                    language: language,
+                    speaker00: speaker00,
+                    speaker01: speaker01
+                }),
                 signal: currentAbortController.signal
             });
 
@@ -202,14 +201,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const response = await transcribePromise;
                 const data = await response.json();
 
-                if (response.ok) { 
+                if (response.ok) {
                     const rawText = data.transcription || data.text || 'Transcription completed.';
                     transcriptionText.value = rawText
-                        .replace(/\*\*/g, '')          
-                        .split(/\r?\n/)                
-                        .map(linea => linea.trim())    
-                        .filter(Boolean)               
-                        .join('\n');                   
+                        .replace(/\*\*/g, '')
+                        .split(/\r?\n/)
+                        .map(linea => linea.trim())
+                        .filter(Boolean)
+                        .join('\n');
                 } else {
                     transcriptionText.value = `Error during transcription : ${data.error || 'Server failure'}`;
                 }
@@ -229,19 +228,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (typeof copyBtn !== 'undefined' && copyBtn) copyBtn.disabled = true;
 
             } finally {
-
                 clearInterval(statusInterval);
                 isTranscribing = false;
                 currentAbortController = null;
                 currentFileInQueue = null;
                 transcribeBtn.disabled = true;
+                setConfigFieldsDisabled(false);
 
                 if (abortBtn) {
                     abortBtn.style.display = 'none';
                     abortBtn.disabled = false;
                 }
 
-                if (fileInput) { 
+                if (fileInput) {
                     fileInput.value = '';
                     fileInput.disabled = false;
                 }
@@ -258,12 +257,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-
-    // Cancels the queued or active transcription on the server and aborts the pending HTTP request
+    // Abort button click handler
     if (abortBtn) {
-
         abortBtn.addEventListener('click', async () => {
-
             if (!currentFileInQueue) return;
 
             abortBtn.disabled = true;
@@ -286,25 +282,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-
-    // Allows the user to copy the entire transcript to the clipboard with a single click
-    // and provides temporary visual confirmation on the button itself.
+    // Copy button click handler
     if (copyBtn) {
-
         const originalText = copyBtn.textContent;
 
         copyBtn.addEventListener('click', async () => {
-
             if (!transcriptionText.value) return;
 
             try {
-
-                if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(transcriptionText.value);
-                else {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(transcriptionText.value);
+                } else {
                     transcriptionText.select();
-                    transcriptionText.setSelectionRange(0, 99999); 
+                    transcriptionText.setSelectionRange(0, 99999);
                     const isOk = document.execCommand('copy');
-                    window.getSelection().removeAllRanges(); 
+                    window.getSelection().removeAllRanges();
 
                     if (!isOk) throw new Error('execCommand fallido');
                 }
@@ -321,61 +313,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-/*
-
-    // Alternative code if the execCommand method becomes unavailable in browsers at any point
-    // If the user is not in a secure, non-local environment, we will force them to press Ctrl+C
-    if (copyBtn) {
-    
-        const originalText = copyBtn.textContent;
-
-        copyBtn.addEventListener('click', async () => {
-
-            if (!transcriptionText.value) return;
-
-            if (navigator.clipboard && window.isSecureContext) {
-                await navigator.clipboard.writeText(transcriptionText.value);
-                copyBtn.textContent = '¡Copied!';
-            } else {
-            
-                transcriptionText.focus();
-                transcriptionText.select();
-                const copied = document['execCommand']?.('copy');
-
-                if (copied) {
-                    window.getSelection().removeAllRanges();
-                    copyBtn.textContent = '¡Copied!';
-                } else copyBtn.textContent = 'Press Ctrl+C';
-            }
-
-            setTimeout(() => { copyBtn.textContent = originalText; }, 2000);
-        });
-    }
-
-*/
-
-
-    // Allows the user to generate a file with the entire transcript with a single click
-    // and provides temporary visual confirmation on the button itself.
+    // Generate TXT file button click handler
     if (txtBtn) {
-
         txtBtn.addEventListener('click', async () => {
-
             try {
-
                 const originalText = txtBtn.textContent;
-
-                let blob;
-                let fileName = '';
 
                 const fileContent = transcriptionText.value;
                 if (!fileContent || !fileContent.trim()) return;
-            
-                fileName = `transcription_${Date.now()}.txt`;
-                blob = new Blob(['\uFEFF' + fileContent], { 
-                    type: 'text/plain;charset=utf-8' 
+
+                const fileName = `transcription_${Date.now()}.txt`;
+                const blob = new Blob(['\uFEFF' + fileContent], {
+                    type: 'text/plain;charset=utf-8'
                 });
-                
 
                 const url = URL.createObjectURL(blob);
 
@@ -392,7 +342,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 setTimeout(() => { txtBtn.textContent = originalText; }, 2000);
 
             } catch (err) {
-
                 console.error('Error generating the file : ', err);
                 showStatus('Error generating the file : ', err);
                 copyBtn.textContent = 'Error';

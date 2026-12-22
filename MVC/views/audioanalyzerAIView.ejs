@@ -9,6 +9,7 @@
     <div class="audio-uploader-widget">
       <h3 class="au-title">Upload audio file</h3>
       <p class="au-subtitle">MP3, WAV, OGG, M4A (Max. 100 MB)</p>
+      
       <label for="audioInput" class="au-drop-zone" id="dropZone">
         <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
@@ -17,6 +18,30 @@
         <small>or drag the file here</small>
       </label>
       <input type="file" id="audioInput" accept="audio/*" />
+
+      <div class="au-config-group">
+        <div class="au-form-field">
+          <label for="languageSelect" class="au-label">Audio Language</label>
+          <select id="languageSelect" class="au-input">
+            <option value="es">Spanish</option>
+            <option value="en">English</option>
+            <option value="de">German</option>
+            <option value="fr">French</option>
+          </select>
+        </div>
+
+        <div class="au-speakers-row">
+          <div class="au-form-field">
+            <label for="speaker00" class="au-label">Speaker 00</label>
+            <input type="text" id="speaker00" class="au-input" placeholder="e.g. Agent / John" />
+          </div>
+          <div class="au-form-field">
+            <label for="speaker01" class="au-label">Speaker 01</label>
+            <input type="text" id="speaker01" class="au-input" placeholder="e.g. Client / Sarah" />
+          </div>
+        </div>
+      </div>
+
       <div class="au-preview-box" id="previewBox">
         <div class="au-file-name" id="fileName"></div>
         <audio id="audioPreview" controls></audio>
@@ -39,6 +64,6 @@
         <button type="button" class="au-btn-copy" id="txtBtn" disabled>Generate File</button>
       </div>
     </div>
-    <textarea id="transcriptionText"  spellcheck="false" placeholder="The audio transcription will appear here..."></textarea>
+    <textarea id="transcriptionText" spellcheck="false" placeholder="The audio transcription will appear here..."></textarea>
   </div>
 </div>

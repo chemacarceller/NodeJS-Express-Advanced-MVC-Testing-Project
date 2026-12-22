@@ -329,3 +329,44 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .au-btn-abort {
   margin-top: 15px; 
 }
+
+.au-config-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 15px 0;
+  text-align: left;
+}
+
+.au-speakers-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.au-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.au-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.au-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  background-color: #fff;
+  box-sizing: border-box;
+}
+
+.au-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
