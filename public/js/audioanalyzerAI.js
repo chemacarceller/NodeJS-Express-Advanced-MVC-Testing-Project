@@ -245,11 +245,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     fileInput.disabled = false;
                 }
 
-                if (previewBox) {
-                    previewBox.style.display = 'none';
-                    const audio = previewBox.querySelector('audio');
-                    if (audio) audio.src = '';
-                }
+                // if (previewBox) {
+                //     previewBox.style.display = 'none';
+                //     const audio = previewBox.querySelector('audio');
+                //     if (audio) audio.src = '';
+                // }
 
                 if (dropZone) dropZone.style.pointerEvents = '';
                 if (typeof uploadBtn !== 'undefined' && uploadBtn) uploadBtn.disabled = false;

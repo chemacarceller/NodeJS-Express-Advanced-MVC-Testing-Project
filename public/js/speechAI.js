@@ -15,12 +15,63 @@ const text2Voice = document.getElementById('Text2Voice');
 // definition of an input event
 const inputEvent = new Event('input', { bubbles: true });
 
+// Declare the interval reference outside init() so it can be cleared safely
+let sessionExpiredTimeoutSpeechAI = null;
+
 // The init function is triggered when the page loads
 async function init() {
 
     let speechAID = sessionStorage.getItem('speechAID');
 
-    if (!speechAID) speechAID = await iAgent.initAgent('speechAID', 'Normal');
+    // Select all text inputs and textareas in the current view
+    const fields = document.querySelectorAll('input[type="text"], textarea');
+    const path = window.location.pathname;
+
+    fields.forEach((field) => {
+
+      // Use the id or the name as a unique identifier for the field in this path
+      const identifier = field.id || field.name;
+      if (!identifier) return;
+
+      const storageKey = `ejs_draft_${path}_${identifier}`;
+
+      // Automatically save each time the user types
+      field.addEventListener('input', () => {
+        sessionStorage.setItem(storageKey, field.value);
+      });
+    });
+
+    if (!speechAID) { 
+
+      speechAID = await iAgent.initAgent('speechAID', 'Normal');
+
+      fields.forEach((field) => {
+
+        // Use the id or the name as a unique identifier for the field in this path
+        const identifier = field.id || field.name;
+        if (!identifier) return;
+
+        const storageKey = `ejs_draft_${path}_${identifier}`;
+        sessionStorage.removeItem(storageKey);
+
+      });
+
+    } else {
+
+      fields.forEach((field) => {
+
+        // Use the id or the name as a unique identifier for the field in this path
+        const identifier = field.id || field.name;
+        if (!identifier) return;
+
+        const storageKey = `ejs_draft_${path}_${identifier}`;
+
+        // Restore the saved text when re-entering the path
+        const storedvalue = sessionStorage.getItem(storageKey);
+        if (storedvalue !== null) field.value = storedvalue;
+
+      });
+    }
 
     console.log("=> speechAI.js... speechAID = " + speechAID);
 
@@ -31,7 +82,7 @@ async function init() {
     window.addEventListener('beforeunload', () => { isUnloading = true; });
     window.addEventListener('pagehide', () => { isUnloading = true; });
 
-    const sessionExpiredTimeoutSpeechAI = setInterval(async () => {
+    const checkSessionExpired = async () => {
 
         if (isUnloading) return;
 
@@ -50,8 +101,11 @@ async function init() {
             }
 
             if (data.status === 'expired') {
-                clearInterval(sessionExpiredTimeoutSpeechAI);
-                sessionStorage.clear();
+                if (sessionExpiredTimeoutSpeechAI) {
+                    clearInterval(sessionExpiredTimeoutSpeechAI);
+                    sessionExpiredTimeoutSpeechAI = null;
+                }
+                sessionStorage.removeItem('speechAID');
                 if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
                 window.onbeforeunload = null;
                 window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
@@ -61,13 +115,26 @@ async function init() {
                 return;
             }
 
-            clearInterval(sessionExpiredTimeoutSpeechAI);
+            if (sessionExpiredTimeoutSpeechAI) {
+                clearInterval(sessionExpiredTimeoutSpeechAI);
+                sessionExpiredTimeoutSpeechAI = null;
+            }
             if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
             window.onbeforeunload = null;
             window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
         }
-    }, timeoutMs);
+    };
+
+    // 1. Check immediately upon entering the route (0s wait)
+    await checkSessionExpired();
+
+    // 2. Continue checking every 10 seconds while staying on the route
+    if (sessionExpiredTimeoutSpeechAI) {
+        clearInterval(sessionExpiredTimeoutSpeechAI);
+    }
+    sessionExpiredTimeoutSpeechAI = setInterval(checkSessionExpired, timeoutMs);
 }
+
 
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -108,6 +175,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnSend.disabled = false;
     inputMessage.disabled = false;  
     inputMessage.value = "";
+    inputMessage.dispatchEvent(inputEvent);
 
   });
 

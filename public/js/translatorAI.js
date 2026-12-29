@@ -17,7 +17,11 @@ const outputLanguage = document.getElementById('OutputLanguageSelector');
 // definition of an input event
 const inputEvent = new Event('input', { bubbles: true });
 
-// The init function is triggered when the page loads
+
+
+// Declare the interval reference outside init() so it can be cleared safely
+let sessionExpiredTimeoutTranslatorAI = null;
+
 // The init function is triggered when the page loads
 async function init() {
 
@@ -40,24 +44,70 @@ async function init() {
     // We get the conversation ID
     let translatorAID = sessionStorage.getItem('translatorAID');
 
+    // Select all text inputs and textareas in the current view
+    const fields = document.querySelectorAll('input[type="text"], textarea');
+    const path = window.location.pathname;
+
+    fields.forEach((field) => {
+
+      // Use the id or the name as a unique identifier for the field in this path
+      const identifier = field.id || field.name;
+      if (!identifier) return;
+
+      const storageKey = `ejs_draft_${path}_${identifier}`;
+
+      // Automatically save each time the user types
+      field.addEventListener('input', () => {
+        sessionStorage.setItem(storageKey, field.value);
+      });
+    });
+
     // If we haven't obtained the conversation ID, it means this is the first time we've entered the session.
     // We obtain it by calling the initializeAgent() method.
     if (!translatorAID) {
-        translatorAID = await iAgent.initAgent('translatorAID');
-        await iAgent.fixModelSystem(translatorAID, system, parameters);
+
+      translatorAID = await iAgent.initAgent('translatorAID');
+      await iAgent.fixModelSystem(translatorAID, system, parameters);
+
+      fields.forEach((field) => {
+
+        // Use the id or the name as a unique identifier for the field in this path
+        const identifier = field.id || field.name;
+        if (!identifier) return;
+
+        const storageKey = `ejs_draft_${path}_${identifier}`;
+        sessionStorage.removeItem(storageKey);
+
+      });
+
+    } else {
+
+      fields.forEach((field) => {
+
+        // Use the id or the name as a unique identifier for the field in this path
+        const identifier = field.id || field.name;
+        if (!identifier) return;
+
+        const storageKey = `ejs_draft_${path}_${identifier}`;
+
+        // Restore the saved text when re-entering the path
+        const storedvalue = sessionStorage.getItem(storageKey);
+        if (storedvalue !== null) field.value = storedvalue;
+
+      });
     }
 
     // We display the conversation ID in the console
     console.log("=> translatorAI.js... translatorAID = " + translatorAID);
 
-    // Leemos directamente de window.APP_CONFIG (sin fetch a /api/config)
+    // Read directly from window.APP_CONFIG (without a fetch to /api/config)
     const timeoutMs = Number(window.APP_CONFIG?.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000;
 
     let isUnloading = false;
     window.addEventListener('beforeunload', () => { isUnloading = true; });
     window.addEventListener('pagehide', () => { isUnloading = true; });
 
-    const sessionExpiredTimeoutTranslatorAI = setInterval(async () => {
+    const checkSessionExpired = async () => {
         if (isUnloading) return;
 
         try {
@@ -69,31 +119,46 @@ async function init() {
 
             const data = await response.json();
 
-            // Final part: Here, any potential error is received and passed to the catch block
             if (!response.ok) {
                 throw new Error(data.error + " : " + data.details);
             }
 
-            // If no error has occurred, check the response status to determine whether or not the session has expired.
             if (data.status === 'expired') {
-                clearInterval(sessionExpiredTimeoutTranslatorAI);
-                sessionStorage.clear();
+                if (sessionExpiredTimeoutTranslatorAI) {
+                    clearInterval(sessionExpiredTimeoutTranslatorAI);
+                    sessionExpiredTimeoutTranslatorAI = null;
+                }
+                sessionStorage.removeItem('translatorAID');
                 if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
-                window.onbeforeunload = null; 
+                window.onbeforeunload = null;
                 window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
             }
+
         } catch (error) {
             if (isUnloading || error.name === 'AbortError' || error.message.includes('Failed to fetch')) {
                 return;
             }
 
-            clearInterval(sessionExpiredTimeoutTranslatorAI);
+            if (sessionExpiredTimeoutTranslatorAI) {
+                clearInterval(sessionExpiredTimeoutTranslatorAI);
+                sessionExpiredTimeoutTranslatorAI = null;
+            }
             if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
             window.onbeforeunload = null; 
             window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
         }
-    }, timeoutMs);
+    };
+
+    // 1. Check immediately upon entering the route (0s wait)
+    await checkSessionExpired();
+
+    // 2. Continue checking every 10 seconds while staying on the route
+    if (sessionExpiredTimeoutTranslatorAI) {
+        clearInterval(sessionExpiredTimeoutTranslatorAI);
+    }
+    sessionExpiredTimeoutTranslatorAI = setInterval(checkSessionExpired, timeoutMs);
 }
+
 
 
 
@@ -152,7 +217,8 @@ TRANSLATION:`;
     btnSend.disabled = false;
     inputMessage.disabled = false;  
     inputMessage.value = "";
-
+    inputMessage.dispatchEvent(inputEvent);
+    
   });
 
 
