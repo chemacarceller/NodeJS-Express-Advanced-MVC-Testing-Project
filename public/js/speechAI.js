@@ -1,239 +1,351 @@
-import  IAgent from './iAgent.js';
-import  SpeechAgent from './speechAgent.js';
+import IAgent from './iAgent.js';
+import SpeechAgent from './speechAgent.js';
 
-// Intelligence agent and speech agent objects
+// Intelligence agent and speech agent instances
 const iAgent = new IAgent('speechAI');
-const speechAgent = new SpeechAgent();   
+const speechAgent = new SpeechAgent();
 
-// DOM page elements
+// Main UI DOM elements
 const inputMessage = document.getElementById('inputMessage');
 const btnVoice = document.getElementById('btnVoice');
+const estadoMic = document.getElementById('estado-mic');
 const btnSend = document.getElementById('btnSend');
+const btnNewSession = document.getElementById('btnNewSession');
 const outputResponse = document.getElementById('outputResponse');
 const text2Voice = document.getElementById('Text2Voice');
 
-// definition of an input event
+// Confirmation modal DOM elements
+const confirmModal = document.getElementById('confirmNewSessionModal');
+const btnCancelNewSession = document.getElementById('btnCancelNewSession');
+const btnConfirmNewSession = document.getElementById('btnConfirmNewSession');
+const btnSaveChat = document.getElementById('btnSaveChat');
+
+async function downloadConversation() {
+
+    const currentSessionId = sessionStorage.getItem('speechAID');
+    if (!currentSessionId) return;
+
+    setControlsDisabled(true);
+
+    try {
+        const result = await iAgent.exportHistory(currentSessionId);
+        if (!result || !result.content) return;
+
+        // Create a plain-text Blob and trigger automatic file download
+        const blob = new Blob([result.content], { type: 'text/plain;charset=utf-8' });
+        const downloadUrl = URL.createObjectURL(blob);
+
+        const tempLink = document.createElement('a');
+        tempLink.href = downloadUrl;
+        tempLink.download = result.fileName || `${currentSessionId}.txt`;
+        document.body.appendChild(tempLink);
+        tempLink.click();
+
+        // Clean up temporary DOM link and object URL
+        document.body.removeChild(tempLink);
+        URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+        console.error("Error exporting conversation:", error);
+    } finally {
+        setControlsDisabled(false);
+    }
+}
+
+
+// Synthetic input event to trigger draft auto-save and text-to-speech playback
 const inputEvent = new Event('input', { bubbles: true });
 
-// Declare the interval reference outside init() so it can be cleared safely
+// State and control variables
 let sessionExpiredTimeoutSpeechAI = null;
+let isUnloading = false;
+let lastReadPosition = 0;
 
-// The init function is triggered when the page loads
-async function init() {
+// Track page unload events to prevent false-positive network error redirects
+window.addEventListener('beforeunload', () => { isUnloading = true; });
+window.addEventListener('pagehide', () => { isUnloading = true; });
 
-    let speechAID = sessionStorage.getItem('speechAID');
+// Helper: enable or disable interactive UI controls during async operations
+const setControlsDisabled = (disabled) => {
+    btnSend.disabled = disabled;
+    btnVoice.disabled = disabled;
+    if (btnNewSession) btnNewSession.disabled = disabled;
+    if (btnSaveChat) btnSaveChat.disabled = disabled;
+    inputMessage.disabled = disabled;
+};
 
-    // Select all text inputs and textareas in the current view
-    const fields = document.querySelectorAll('input[type="text"], textarea');
+// Helper: select all text inputs and textareas in the current view
+const getDraftFields = () => document.querySelectorAll('input[type="text"], textarea');
+
+// Helper: remove all saved field drafts for the current route from sessionStorage
+const clearDrafts = () => {
     const path = window.location.pathname;
-
-    fields.forEach((field) => {
-
-      // Use the id or the name as a unique identifier for the field in this path
-      const identifier = field.id || field.name;
-      if (!identifier) return;
-
-      const storageKey = `ejs_draft_${path}_${identifier}`;
-
-      // Automatically save each time the user types
-      field.addEventListener('input', () => {
-        sessionStorage.setItem(storageKey, field.value);
-      });
+    getDraftFields().forEach((field) => {
+        const identifier = field.id || field.name;
+        if (identifier) sessionStorage.removeItem(`ejs_draft_${path}_${identifier}`);
     });
+};
 
-    if (!speechAID) { 
-
-      speechAID = await iAgent.initAgent('speechAID', 'Normal');
-
-      fields.forEach((field) => {
-
-        // Use the id or the name as a unique identifier for the field in this path
+// Helper: restore previously saved field drafts from sessionStorage
+const restoreDrafts = () => {
+    const path = window.location.pathname;
+    getDraftFields().forEach((field) => {
         const identifier = field.id || field.name;
         if (!identifier) return;
+        const storedValue = sessionStorage.getItem(`ejs_draft_${path}_${identifier}`);
+        if (storedValue !== null) field.value = storedValue;
+    });
+};
 
-        const storageKey = `ejs_draft_${path}_${identifier}`;
-        sessionStorage.removeItem(storageKey);
-
-      });
-
-    } else {
-
-      fields.forEach((field) => {
-
-        // Use the id or the name as a unique identifier for the field in this path
+// Helper: attach input listeners to auto-save field values into sessionStorage
+const bindDraftAutoSave = () => {
+    const path = window.location.pathname;
+    getDraftFields().forEach((field) => {
         const identifier = field.id || field.name;
-        if (!identifier) return;
+        if (!identifier || field.dataset.draftBound) return;
+        field.dataset.draftBound = 'true';
+        field.addEventListener('input', () => {
+            sessionStorage.setItem(`ejs_draft_${path}_${identifier}`, field.value);
+        });
+    });
+};
 
-        const storageKey = `ejs_draft_${path}_${identifier}`;
+// Periodically consult the server to verify if the active agent session has expired
+const checkSessionExpired = async () => {
+    const currentSessionId = sessionStorage.getItem('speechAID');
+    if (isUnloading || !currentSessionId) return;
 
-        // Restore the saved text when re-entering the path
-        const storedvalue = sessionStorage.getItem(storageKey);
-        if (storedvalue !== null) field.value = storedvalue;
+    try {
+        const response = await fetch('/api/iagent/expired-session-consult', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId: currentSessionId })
+        });
 
-      });
-    }
+        const data = await response.json();
 
-    console.log("=> speechAI.js... speechAID = " + speechAID);
+        if (!response.ok) {
+            throw new Error(`${data.error} : ${data.details}`);
+        }
 
-    // We read directly from window.APP_CONFIG (without a fetch to /api/config)
-    const timeoutMs = Number(window.APP_CONFIG?.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000;
-
-    let isUnloading = false;
-    window.addEventListener('beforeunload', () => { isUnloading = true; });
-    window.addEventListener('pagehide', () => { isUnloading = true; });
-
-    const checkSessionExpired = async () => {
-
-        if (isUnloading) return;
-
-        try {
-
-            const response = await fetch('/api/iagent/expired-session-consult', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sessionId: speechAID })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error + " : " + data.details);
-            }
-
-            if (data.status === 'expired') {
-                if (sessionExpiredTimeoutSpeechAI) {
-                    clearInterval(sessionExpiredTimeoutSpeechAI);
-                    sessionExpiredTimeoutSpeechAI = null;
-                }
-                sessionStorage.removeItem('speechAID');
-                if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
-                window.onbeforeunload = null;
-                window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
-            }
-        } catch (error) {
-            if (isUnloading || error.name === 'AbortError' || error.message.includes('Failed to fetch')) {
-                return;
-            }
-
+        // Redirect to the error screen if the session expired on the backend
+        if (data.status === 'expired') {
             if (sessionExpiredTimeoutSpeechAI) {
                 clearInterval(sessionExpiredTimeoutSpeechAI);
                 sessionExpiredTimeoutSpeechAI = null;
             }
+            sessionStorage.removeItem('speechAID');
             if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
             window.onbeforeunload = null;
-            window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
+            window.location.href = `/force-error?msg=${encodeURIComponent(data.msg)}`;
         }
-    };
+    } catch (error) {
+        // Ignore aborted requests caused by page navigation or reload
+        if (isUnloading || error.name === 'AbortError' || error.message.includes('Failed to fetch')) {
+            return;
+        }
 
-    // 1. Check immediately upon entering the route (0s wait)
+        if (sessionExpiredTimeoutSpeechAI) {
+            clearInterval(sessionExpiredTimeoutSpeechAI);
+            sessionExpiredTimeoutSpeechAI = null;
+        }
+        if (window.handleBeforeUnload) window.removeEventListener('beforeunload', window.handleBeforeUnload);
+        window.onbeforeunload = null;
+        window.location.href = `/force-error?msg=${encodeURIComponent(error.message)}`;
+    }
+};
+
+// Initialize a new agent session or restore an existing one on page load
+async function init() {
+    bindDraftAutoSave();
+
+    let speechAID = sessionStorage.getItem('speechAID');
+
+    if (!speechAID) {
+        speechAID = await iAgent.initAgent('speechAID', 'Normal');
+        clearDrafts();
+    } else {
+        restoreDrafts();
+    }
+
+    console.log("=> speechAI.js... speechAID = " + speechAID);
+
+    const timeoutMs = Number(window.APP_CONFIG?.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000;
+
+    // 1. Perform an immediate session validity check upon entering the route
     await checkSessionExpired();
 
-    // 2. Continue checking every 10 seconds while staying on the route
+    // 2. Schedule periodic session checks while the user stays on this view
     if (sessionExpiredTimeoutSpeechAI) {
         clearInterval(sessionExpiredTimeoutSpeechAI);
     }
     sessionExpiredTimeoutSpeechAI = setInterval(checkSessionExpired, timeoutMs);
 }
 
+// Permanently close the current session on the server and initialize a fresh one
+async function executeNewSession() {
+    speechAgent.stopHearing();
+    setControlsDisabled(true);
+
+    const previousOutput = outputResponse.value;
+    outputResponse.value = "Closing current session and starting a new one...";
+
+    try {
+        // 1. Stop the expiration polling interval for the previous session
+        if (sessionExpiredTimeoutSpeechAI) {
+            clearInterval(sessionExpiredTimeoutSpeechAI);
+            sessionExpiredTimeoutSpeechAI = null;
+        }
+
+        // 2. Request immediate closure of the current session through the IAgent helper
+        const oldSessionId = sessionStorage.getItem('speechAID');
+        if (oldSessionId) {
+            await iAgent.closureNotify(oldSessionId, 'manual_reset', true);
+        }
+
+        // 3. Clear local storage and reset UI fields
+        sessionStorage.removeItem('speechAID');
+        clearDrafts();
+        inputMessage.value = "";
+        outputResponse.value = "";
+        lastReadPosition = 0;
+
+        // 4. Initialize a fresh session
+        await init();
+    } catch (error) {
+        console.error("Error starting new session:", error);
+        outputResponse.value = previousOutput || "Error starting a new session. Please try again.";
+    } finally {
+        setControlsDisabled(false);
+        inputMessage.focus();
+    }
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
-
-  // We do not enable the buttons until the init() method has been executed.
-  btnSend.disabled = true; btnVoice.disabled = true;
-  try { await init(); }
-  catch (error) { }
-  btnSend.disabled = false; btnVoice.disabled = false;
-
-  // Event capture ...
-  // I click the submit button
-  btnSend.addEventListener('click', async () => {
-
-    // We stop listening
-    speechAgent.stopHearing();
-
-    // Indicate that we are thinking, disable the button to prevent it from being pressed again,
-    // and disable the input text box to prevent any further text from being added.
-    outputResponse.value = "Thinking...";
-    btnSend.disabled = true; 
-    inputMessage.disabled = true; 
-
-  // Get the message to be sent
-    const message = inputMessage.value.trim();
-  
-    if (message === "") {
-      inputMessage.placeholder = "Please write a message before sending.";
-      return;
+    // Keep controls disabled until initialization completes
+    setControlsDisabled(true);
+    try {
+        await init();
+    } catch (error) {
+        console.error("Initialization error:", error);
     }
-  
-    // We make the request by sending the message, receive the response, and add a space to it 
-    // so that it can be played back up to the very last word, and trigger the input event on that text box
-    outputResponse.value = await iAgent.sendMessage(sessionStorage.getItem('speechAID'), message);
-    outputResponse.value += " ";
-    outputResponse.dispatchEvent(inputEvent);
+    setControlsDisabled(false);
 
-    // We enable the button and the input message box, having cleared the latter.
-    btnSend.disabled = false;
-    inputMessage.disabled = false;  
-    inputMessage.value = "";
-    inputMessage.dispatchEvent(inputEvent);
-
-  });
-
-
-  // Capture the input event
-  // Text begins to appear in the response text box   
-  outputResponse.addEventListener('input', (e) => {
-
-    let lastReadPosition = 0;  
-    const fullText = outputResponse.value;
-
-    lastReadPosition = fullText.length > lastReadPosition ? lastReadPosition : fullText.length;
-
-    if (fullText.length < lastReadPosition) {
-      lastReadPosition = fullText.length;
-      return;
+    if (btnSaveChat) {
+        btnSaveChat.addEventListener('click', downloadConversation);
     }
 
-    // Detects whether the last entered character is a read trigger (space, period, comma, line break)
-    const lastCharacter = fullText.slice(-1);
+    // Handle message submission to the AI agent
+    btnSend.addEventListener('click', async () => {
+        speechAgent.stopHearing();
 
-    if ([' ', '.', ',', '\n'].includes(lastCharacter)) {
-    
-      const newFragment = fullText.substring(lastReadPosition).trim();
+        const message = inputMessage.value.trim();
+        if (message === "") {
+            inputMessage.placeholder = "Please write a message before sending.";
+            inputMessage.focus();
+            return;
+        }
 
-      // We reproduce the text
-      if ((text2Voice.checked) && (newFragment.length > 0)) speechAgent.speak(newFragment);
+        setControlsDisabled(true);
+        outputResponse.value = "Thinking...";
+        lastReadPosition = 0;
 
-      // Updates the pointer to track how far we have read
-      lastReadPosition = fullText.length;
+        try {
+            const responseText = await iAgent.sendMessage(sessionStorage.getItem('speechAID'), message);
+            // Append a trailing space to ensure the final word triggers text-to-speech playback
+            outputResponse.value = responseText + " ";
+            outputResponse.dispatchEvent(inputEvent);
+
+            // Clear input box and sync sessionStorage draft
+            inputMessage.value = "";
+            inputMessage.dispatchEvent(inputEvent);
+        } catch (error) {
+            console.error("Send message error:", error);
+            outputResponse.value = "Error communicating with the AI agent.";
+        } finally {
+            setControlsDisabled(false);
+            inputMessage.focus();
+        }
+    });
+
+    // Confirmation modal event listeners for starting a new session
+    if (btnNewSession && confirmModal) {
+        // Open confirmation modal
+        btnNewSession.addEventListener('click', () => {
+            speechAgent.stopHearing();
+            confirmModal.showModal();
+        });
+
+        // Cancel and close modal
+        btnCancelNewSession.addEventListener('click', () => {
+            confirmModal.close();
+        });
+
+        // Close modal when clicking outside the dialog box (backdrop)
+        confirmModal.addEventListener('click', (e) => {
+            if (e.target === confirmModal) {
+                confirmModal.close();
+            }
+        });
+
+        // Confirm and start a new session
+        btnConfirmNewSession.addEventListener('click', async () => {
+            confirmModal.close();
+            await executeNewSession();
+        });
     }
-  });
 
-  // If the user deletes text manually, we reset the read pointer.
-  outputResponse.addEventListener('keydown', (e) => {
-    if (e.key === 'Backspace' || e.key === 'Delete') setTimeout(() => { lastReadPosition = outputResponse.value.length; }, 10);
-  });
+    // Stream text-to-speech playback as words/sentences appear in the output box
+    outputResponse.addEventListener('input', () => {
+        const fullText = outputResponse.value;
 
-  // We launch the microphone listener
-  btnVoice.addEventListener('click', () => speechAgent.hear(onReturnText, onStateChange, onFinish));
+        if (fullText.length < lastReadPosition) {
+            lastReadPosition = fullText.length;
+            return;
+        }
 
-  // Methods to pass to the `hear` function of the microphone listener, in order to keep the code decoupled (callback functions)
-  const onReturnText = text => {
-    inputMessage.value = text;
-    inputMessage.scrollTop = inputMessage.scrollHeight;
-  }
+        // Trigger speech synthesis on word or sentence boundaries
+        const lastCharacter = fullText.slice(-1);
 
-  const onStateChange = hearing => {
-    if (!btnVoice) return; 
-    if (hearing) {
-      btnVoice.textContent = "Stop Dictation";
-      btnVoice.classList.add('hearing');
-    } else {
-      btnVoice.textContent = "Start Dictation";
-      btnVoice.classList.remove('hearing');    
-    }
-  }
+        if ([' ', '.', ',', '\n'].includes(lastCharacter)) {
+            const newFragment = fullText.substring(lastReadPosition).trim();
 
-  const onFinish = () => btnSend.click();
+            if (text2Voice.checked && newFragment.length > 0) {
+                speechAgent.speak(newFragment);
+            }
 
+            // Advance the read pointer to the current end of text
+            lastReadPosition = fullText.length;
+        }
+    });
+
+    // Reset the read pointer if text is manually deleted
+    outputResponse.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+            setTimeout(() => { lastReadPosition = outputResponse.value.length; }, 10);
+        }
+    });
+
+    // Speech recognition callback: populate input textarea with transcribed text
+    const onReturnText = (text) => {
+        inputMessage.value = text;
+        inputMessage.scrollTop = inputMessage.scrollHeight;
+    };
+
+    // Speech recognition callback: update microphone button text and active state
+    const onStateChange = (hearing) => {
+        if (!btnVoice) return;
+        if (hearing) {
+            if (estadoMic) estadoMic.textContent = "Stop Dictation";
+            btnVoice.classList.add('hearing');
+        } else {
+            if (estadoMic) estadoMic.textContent = "Start Dictation";
+            btnVoice.classList.remove('hearing');
+        }
+    };
+
+    // Speech recognition callback: automatically submit message when dictation finishes
+    const onFinish = () => btnSend.click();
+
+    // Start speech-to-text microphone listener
+    btnVoice.addEventListener('click', () => speechAgent.hear(onReturnText, onStateChange, onFinish));
 });

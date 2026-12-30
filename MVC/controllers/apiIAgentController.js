@@ -358,6 +358,53 @@ class ApiIAgentController {
             });
         }
     }
+
+async exportHistory(req, res) {
+    try {
+        const { sessionId } = req.body;
+
+        const response = await fetch(`${PRIVATE_AGENT_URL}/export-history`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId })
+        });
+
+        // Verify the agent server returned JSON before parsing
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            const textError = await response.text();
+            throw new Error(`Agent server returned non-JSON (${response.status}): ${textError.slice(0, 120)}`);
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(JSON.stringify(data));
+        }
+
+        return res.json(data);
+
+    } catch (error) {
+        const realDetail = error.cause ? error.cause.message : error.message;
+
+        let errorTarget = 'Error in the Agent API Controller Module Failed to export history';
+        let detailsTarget = realDetail;
+
+        if (this.#isJsonValid(realDetail)) {
+            const parsedJson = JSON.parse(realDetail);
+            errorTarget = parsedJson.error || errorTarget;
+            detailsTarget = parsedJson.details || parsedJson;
+        }
+
+        return res.status(500).json({
+            success: false,
+            error: errorTarget,
+            details: detailsTarget
+        });
+    }
+}
+
+
     
     #isJsonValid(str) {
         if (typeof str !== 'string') return false;

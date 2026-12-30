@@ -131,4 +131,57 @@ export default class IAgent {
             this.#errorHandler(error.message);
         }
     }
+
+    async closureNotify(sessionIds, event = 'manual_reset', immediate = true) {
+
+        try {
+        
+            // Ensure activeSessionIds is always sent as an array
+            const activeSessionIds = Array.isArray(sessionIds) ? sessionIds : [sessionIds];
+
+            // Fetch request to the local server to hide the IP and port of the intelligence agent
+            const response = await fetch(`${this.URL_PROXY}/closure-notify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ event, activeSessionIds, immediate })
+            });
+
+            // An error occurred at an earlier stage; we handle the error by passing the full message to the catch block
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error + " : " + error.details);
+            }
+
+            // Handle 204 No Content safely without calling response.json()
+            return response.status !== 204 ? await response.json() : true;
+
+        } catch (error) {
+            this.#errorHandler(error.message);
+        }
+    }
+
+
+    async exportHistory(sessionId) {
+
+        try {
+
+            // Fetch request to the local server to retrieve formatted conversation history
+            const response = await fetch(`${this.URL_PROXY}/export-history`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error + " : " + error.details);
+            }
+
+            return await response.json();
+
+        } catch (error) {
+            this.#errorHandler(error.message);
+        }
+    }
+
 }

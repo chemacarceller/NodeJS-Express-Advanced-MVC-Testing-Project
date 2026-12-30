@@ -6,12 +6,23 @@
 <div class="speech-dashboard">
     <!-- Tarjeta 1: Speech to Text -->
     <section class="ai-card">
-        <div class="card-header">
-            <div class="header-title">
-                <span class="badge badge-input">Input</span>
-                <h2>Speech to Text AI</h2>
+        <div class="card-header header-flex">
+            <div>
+                <div class="header-title">
+                    <span class="badge badge-input">Input</span>
+                    <h2>Speech to Text AI</h2>
+                </div>
+                <p class="subtitle">Press the microphone button to start speaking and fill in the text field.</p>
             </div>
-            <p class="subtitle">Press the microphone button to start speaking and fill in the text field.</p>
+
+            <button id="btnNewSession" type="button" class="btn btn-secondary btn-sm" title="Close current session and start fresh">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M1 20v-6h6"></path>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>New Session</span>
+            </button>
         </div>
 
         <div class="voice-container">
@@ -40,6 +51,7 @@
     </section>
 
     <!-- Tarjeta 2: Text to Speech -->
+     <!-- Tarjeta 2: Text to Speech -->
     <section class="ai-card">
         <div class="card-header header-flex">
             <div>
@@ -50,15 +62,42 @@
                 <p class="subtitle">Listen to the AI response automatically when voice output is enabled.</p>
             </div>
 
-            <label class="toggle-control" for="Text2Voice">
-                <span class="toggle-label">Text To Voice</span>
-                <input id="Text2Voice" type="checkbox" />
-                <span class="toggle-slider"></span>
-            </label>
+            <div class="header-actions">
+                <button id="btnSaveChat" type="button" class="btn btn-secondary btn-sm" title="Download conversation as .txt">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Save Chat</span>
+                </button>
+
+                <label class="toggle-control" for="Text2Voice">
+                    <span class="toggle-label">Text To Voice</span>
+                    <input id="Text2Voice" type="checkbox" />
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
         </div>
 
         <div class="voice-container">
             <textarea id="outputResponse" disabled placeholder="The AI response will appear here..." rows="6"></textarea>
         </div>
     </section>
+
+    <!-- Confirmation Modal for New Session -->
+    <dialog id="confirmNewSessionModal" class="custom-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Start a New Session?</h3>
+            </div>
+            <p class="modal-body">
+                This will permanently close your current conversation session and clear all unsaved messages. Are you sure you want to continue?
+            </p>
+            <div class="modal-actions">
+                <button id="btnCancelNewSession" type="button" class="btn btn-secondary">Cancel</button>
+                <button id="btnConfirmNewSession" type="button" class="btn btn-danger">Yes, Start New Session</button>
+            </div>
+        </div>
+    </dialog>
 </div>

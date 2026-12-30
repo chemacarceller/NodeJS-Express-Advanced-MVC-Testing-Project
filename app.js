@@ -88,16 +88,6 @@ app.use((req, res, next) => {
     next();
 });
 
-
-// Segun ultimas modificaciones se puede eliminar lo comento para hacer pruebas y ya lo quitaré
-// // Allows client-side JS to retrieve these two environment variables via fetch('/api/config')
-// app.get('/api/config', (req, res) => {
-//   res.json({
-//     F5_CLOSE_SESSION: process.env.F5_CLOSE_SESSION,
-//     EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT: process.env.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT
-//   });
-// });
-
 // Loads and connects the main router (route aggregator from the routes folder)
 // The home route is managed via an WebRoutes.js file located within ./routes
 const WebRoutes = require('./routes/WebRoutes');

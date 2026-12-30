@@ -12,5 +12,6 @@ router.post('/fix-model-system', (req, res) => apiIAgentController.fixModelSyste
 router.post('/expired-session-consult', (req, res) => apiIAgentController.expiredSessionConsult(req, res));
 router.post('/closure-cancel', (req, res) => apiIAgentController.closureCancel(req, res));
 router.post('/closure-notify', (req, res) => apiIAgentController.closureNotify(req, res));
+router.post('/export-history', (req, res) => apiIAgentController.exportHistory(req, res));
 
 module.exports = router;
