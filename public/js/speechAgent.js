@@ -1,83 +1,109 @@
-// Ensures code compatibility across different web browsers.
-// The SpeechRecognition object is the engine or "factory" that handles the entire process of listening to the user and converting their voice into text in JavaScript
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+// Ensure cross-browser compatibility for the Web Speech Recognition API
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-// Exported class
 export default class SpeechAgent {
 
-    // The language used for listening to and reproducing texts is passed to the constructor
-    constructor({inputLanguage='es-Es', outputLanguage='es-Es'} = {}) {  
+    // Initialize speech recognition and speech synthesis with configurable BCP-47 language tags
+    constructor({ inputLanguage = 'es-ES', outputLanguage = 'es-ES' } = {}) {
 
         this.lang = outputLanguage;
         this.rate = 1;
         this.pitch = 1;
         this.voice = null;
-        
+
         this.messageQueue = [];
         this.speaking = false;
         this.hearing = false;
-
         this.recognition = null;
 
-        this.isFirefox = navigator.userAgent.toLowerCase().includes('firefox');
+        // Track intentional stops vs. browser automatic pauses (e.g., silence timeouts)
+        this.#manualStop = false;
 
-        if (!SpeechRecognition) {
-            console.error("This browser does not support SpeechRecognition.");
-            return;
-        } else {
+        if (!SpeechRecognition) console.warn("This browser does not support SpeechRecognition.");
+        else {
             this.recognition = new SpeechRecognition();
             this.recognition.lang = inputLanguage;
             this.recognition.continuous = true;
             this.recognition.interimResults = true;
         }
 
-        if (typeof window !== 'undefined') this.setVoice('es');
+        if (typeof window !== 'undefined') this.setVoice(outputLanguage);
     }
 
-    // Method called to change the voice recognition language
-    setRecognitionLanguage = (language = 'es-ES') => this.recognition.lang = language;
+    #manualStop = false;
 
-    // Method called to change the voice reproduction language
-    setVoice(language='es-Es', favouriteVoice='') {
+
+    // Update the speech recognition language
+    setRecognitionLanguage = (language = 'es-ES') => {
+        if (this.recognition) this.recognition.lang = language;
+    };
+
+
+    // Select the preferred speech synthesis voice matching the target language
+    setVoice(language = 'es-ES', favouriteVoice = '') {
 
         if (typeof window === 'undefined' || !window.speechSynthesis) {
-            console.warn("SpeechSynthesis is not supported in this environment");
+            console.warn("SpeechSynthesis is not supported in this environment.");
             return;
         }
+
+        const langPrefix = language.split('-')[0].toLowerCase();
 
         const loadVoice = () => {
 
             const voices = window.speechSynthesis.getVoices();
-            const voicesInLanguage = voices.filter(v => v.lang.includes(language));
+            if (voices.length === 0) return;
+
+            // Match exact locale first (e.g., 'es-ES'), then fallback to base language (e.g., 'es')
+            const voicesInLanguage = voices.filter(v =>
+                v.lang.toLowerCase() === language.toLowerCase() ||
+                v.lang.toLowerCase().startsWith(langPrefix)
+            );
 
             if (voicesInLanguage.length > 0) {
-                const favorite = voicesInLanguage.find(v => v.name.includes(favouriteVoice));
+
+                const favorite = favouriteVoice
+                    ? voicesInLanguage.find(v => v.name.toLowerCase().includes(favouriteVoice.toLowerCase()))
+                    : null;
                 this.voice = favorite || voicesInLanguage[0];
-            } else {
-                console.log("No entries have been found in the specified language:" + language);
-                return;
-            }
+
+            } else console.warn(`No synthesis voices found for language: ${language}`);
+
         };
 
-        loadVoice()
+        loadVoice();
 
-        if (typeof window !== 'undefined' && window.speechSynthesis) {
-            window.speechSynthesis.onvoiceschanged = loadVoice;
-        }
+        if (window.speechSynthesis.onvoiceschanged !== undefined) window.speechSynthesis.onvoiceschanged = loadVoice;
+        
     }
 
-    // Method called to reproduce a text
+
+    // Queue a text fragment for speech synthesis playback
     speak(text) {
-        
-        const cleanText = text.replace(/\./g, '');
+
+        if (typeof window === 'undefined' || !window.speechSynthesis) return;
+
+        // Strip standalone dots while preserving natural sentence pacing
+        const cleanText = text.replace(/\.+/g, '').trim();
         if (!cleanText) return;
 
         this.messageQueue.push(cleanText);
-        
+
         if (!this.speaking) this.#processQueue();
+        
     }
 
-    // Private helping method for reproducing a text
+
+    // Immediately stop current speech playback and clear any queued fragments
+    stopSpeaking() {
+
+        this.messageQueue = [];
+        this.speaking = false;
+        if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+
+    // Private helper: sequentially process queued speech utterances
     #processQueue() {
 
         if (this.messageQueue.length === 0) {
@@ -88,89 +114,136 @@ export default class SpeechAgent {
         this.speaking = true;
         const nextItem = this.messageQueue.shift();
 
-        const reading = new SpeechSynthesisUtterance(nextItem);
-        reading.lang = this.lang;
-        reading.rate = this.rate;
-        reading.pitch = this.pitch;
-        if (this.voice) reading.voice = this.voice;
+        const utterance = new SpeechSynthesisUtterance(nextItem);
+        utterance.lang = this.lang;
+        utterance.rate = this.rate;
+        utterance.pitch = this.pitch;
+        if (this.voice) utterance.voice = this.voice;
 
-        reading.onend = () => this.#processQueue();
-        reading.onerror = () => this.#processQueue();
+        utterance.onend = () => this.#processQueue();
+        utterance.onerror = () => this.#processQueue();
 
-        window.speechSynthesis.speak(reading);
+        window.speechSynthesis.speak(utterance);
     }
 
-    // Method used to stop the voice recognition process
-    stopHearing() { if (this.recognition) this.recognition.stop(); }
 
-    // Method to handle the voice recognition process
-    async hear(onReturnText, onStateChange, onFinish) {
+    // Stop active voice recognition gracefully
+    stopHearing() {
+
+        if (!this.recognition) return;
+        this.#manualStop = true;
+        try {
+            this.recognition.stop();
+        } catch {
+            // Ignore InvalidStateError if recognition is already stopped
+        }
+    }
+
+
+    // Toggle voice recognition and process dictated voice commands
+    hear(onReturnText, onStateChange, onFinish) {
+
+        if (!this.recognition) {
+            console.error("SpeechRecognition is unavailable in this browser.");
+            return;
+        }
 
         let fixedText = "";
 
         if (!this.hearing) {
+
+            this.#manualStop = false;
             onReturnText(fixedText);
-            this.recognition.start();
-        } else this.recognition.stop();
+
+            try {
+                this.recognition.start();
+            } catch (error) {
+                console.error("Failed to start SpeechRecognition:", error);
+                return;
+            }
+        } else {
+            this.stopHearing();
+            return;
+        }
 
         this.recognition.onstart = () => {
             this.hearing = true;
-            onStateChange(this.hearing);
+            onStateChange?.(this.hearing);
         };
 
         this.recognition.onend = () => {
             this.hearing = false;
-            onStateChange(this.hearing);
+            onStateChange?.(this.hearing);
+        };
+
+        this.recognition.onerror = (event) => {
+
+            // 'no-speech' and 'aborted' are normal lifecycle events during dictation resets
+            if (event.error !== 'no-speech' && event.error !== 'aborted') console.error("SpeechRecognition error:", event.error);
+
         };
 
         this.recognition.onresult = (event) => {
-
-            let provisionaltext = "";
+            let provisionalText = "";
             let currentFixedText = "";
 
             for (let i = 0; i < event.results.length; ++i) {
-        
-                if (!event.results[i] || !event.results[i][0] || typeof event.results[i][0].transcript === 'undefined') continue;
 
-                let transcription = event.results[i][0].transcript.trim().toLowerCase();
+                const result = event.results[i];
+                if (!result || !result[0] || typeof result[0].transcript === 'undefined') continue;
 
-                if (transcription === "borrar todo") {
+                const rawTranscript = result[0].transcript;
+                const normalized = rawTranscript.trim().toLowerCase();
+
+                // Voice command: wipe entire dictated text and restart recognition buffer
+                if (normalized === "borrar todo") {
+
                     fixedText = "";
                     onReturnText("");
-                    this.recognition.abort(); 
+                    this.recognition.abort();
                     setTimeout(() => {
-                        this.hearing = true;
-                        this.recognition.start();
-                    }, 100);
+
+                        if (!this.#manualStop) {
+
+                            try {
+                                this.recognition.start();
+                            } catch {
+                                // Ignore if already restarting
+                            }
+                        }
+                    }, 150);
                     return;
                 }
 
-                transcription = event.results[i][0].transcript.toLowerCase().trim();
+                if (result.isFinal) {
 
-                if (event.results[i].isFinal) {
-                    if (transcription.includes("punto y final")) {
-                        const cleanText = event.results[i][0].transcript.replace(/punto y final/i, '').trim();
+                    if (normalized.includes("punto y final")) {
+
+                        // Voice command: finalize dictation and trigger automatic submission
+                        const cleanText = rawTranscript.replace(/punto y final/gi, '').trim();
                         if (cleanText) currentFixedText += cleanText + ". ";
                         fixedText = currentFixedText;
                         onReturnText(fixedText);
                         this.stopHearing();
-                        onFinish();
+                        onFinish?.();
                         return;
-                    } else if (transcription.includes("punto y aparte")) {
-                        const textBeforeCommand = event.results[i][0].transcript.replace(/punto y aparte/i, '').trim();
-                        currentFixedText += (textBeforeCommand ? textBeforeCommand + " " : "") + ".\n";
-                        fixedText += (textBeforeCommand ? textBeforeCommand + " " : "") + ".\n";
-                    } else {
-                        currentFixedText += event.results[i][0].transcript + " ";
-                    }
+                    } else if (normalized.includes("punto y aparte")) {
+
+                        // Voice command: insert paragraph line break
+                        const textBeforeCommand = rawTranscript.replace(/punto y aparte/gi, '').trim();
+                        currentFixedText += (textBeforeCommand ? textBeforeCommand + ".\n" : ".\n");
+                    } else currentFixedText += rawTranscript + " ";
+                    
                 } else {
-                    if (!transcription.includes("punto y aparte") && !transcription.includes("borrar todo")) {
-                        provisionaltext += event.results[i][0].transcript;
-                    }
+
+                    // Exclude partial voice commands from provisional UI preview
+                    if (!normalized.includes("punto y aparte") && !normalized.includes("borrar todo")) provisionalText += rawTranscript;
+                    
                 }
             }
+
             fixedText = currentFixedText;
-            onReturnText(fixedText + provisionaltext);
+            onReturnText(fixedText + provisionalText);
         };
     }
 }

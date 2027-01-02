@@ -1,10 +1,15 @@
+<!-- Load view-specific stylesheet (injected into <head> via layout.ejs) -->
 <link rel="stylesheet" href="/speechAI/css/speechAI.css">
+
+<!-- Inject view-specific ES module script at the bottom of the layout -->
 <%- contentFor('scripts') %>
 <script type="module" src="/speechAI/js/speechAI.js"></script>
+
+<!-- Main view content injected into <main> of layout.ejs -->
 <%- contentFor('body') %>
 
 <div class="speech-dashboard">
-    <!-- Tarjeta 1: Speech to Text -->
+    <!-- Card 1: Speech to Text (User Input) -->
     <section class="ai-card">
         <div class="card-header header-flex">
             <div>
@@ -15,6 +20,7 @@
                 <p class="subtitle">Press the microphone button to start speaking and fill in the text field.</p>
             </div>
 
+            <!-- Trigger confirmation modal to reset the active session -->
             <button id="btnNewSession" type="button" class="btn btn-secondary btn-sm" title="Close current session and start fresh">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M23 4v6h-6"></path>
@@ -26,9 +32,11 @@
         </div>
 
         <div class="voice-container">
+            <!-- User input area populated via voice dictation or manual typing -->
             <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="6"></textarea>
             
             <div class="action-bar">
+                <!-- Toggle microphone recording for speech recognition -->
                 <button id="btnVoice" type="button" class="btn btn-mic">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
@@ -39,6 +47,7 @@
                     <span id="estado-mic">Start Dictation</span>
                 </button>
 
+                <!-- Submit text prompt to the AI backend -->
                 <button id="btnSend" type="button" class="btn btn-send">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -50,8 +59,7 @@
         </div>
     </section>
 
-    <!-- Tarjeta 2: Text to Speech -->
-     <!-- Tarjeta 2: Text to Speech -->
+    <!-- Card 2: Text to Speech (AI Output) -->
     <section class="ai-card">
         <div class="card-header header-flex">
             <div>
@@ -63,6 +71,7 @@
             </div>
 
             <div class="header-actions">
+                <!-- Export current conversation history as a plain text file -->
                 <button id="btnSaveChat" type="button" class="btn btn-secondary btn-sm" title="Download conversation as .txt">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -72,6 +81,7 @@
                     <span>Save Chat</span>
                 </button>
 
+                <!-- Toggle automatic speech synthesis for AI responses -->
                 <label class="toggle-control" for="Text2Voice">
                     <span class="toggle-label">Text To Voice</span>
                     <input id="Text2Voice" type="checkbox" />
@@ -81,6 +91,7 @@
         </div>
 
         <div class="voice-container">
+            <!-- Read-only display for AI generated responses -->
             <textarea id="outputResponse" disabled placeholder="The AI response will appear here..." rows="6"></textarea>
         </div>
     </section>

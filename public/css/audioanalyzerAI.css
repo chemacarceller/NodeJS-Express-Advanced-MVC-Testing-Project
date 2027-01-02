@@ -370,3 +370,100 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   outline: none;
   border-color: #3b82f6;
 }
+
+/* Status card and timer in the left column */
+.au-progress-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #4f46e5;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.au-progress-card.is-queued {
+  border-left-color: #f59e0b;
+  background-color: #fffbeb;
+}
+
+.au-progress-card.is-processing {
+  border-left-color: #4f46e5;
+  background-color: #eef2ff;
+}
+
+.au-progress-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.au-progress-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.au-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #475569;
+  padding-left: 22px;
+}
+
+.au-progress-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #1e293b;
+  background: #ffffff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+}
+
+/* Animated spinner */
+.au-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #4f46e5;
+  border-radius: 50%;
+  animation: au-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+.au-progress-card.is-queued .au-spinner {
+  border-top-color: #f59e0b;
+}
+
+@keyframes au-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Cancellation status (soft red) */
+.au-progress-card.is-cancelling {
+  border-left-color: #ef4444;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.au-progress-card.is-cancelling .au-progress-title {
+  color: #991b1b;
+}
+
+.au-progress-card.is-cancelling .au-spinner {
+  border-color: #fecaca;
+  border-top-color: #ef4444;
+}
+
+/* Stop spinner when it is already cancelled */
+.au-progress-card.is-cancelled .au-spinner {
+  animation: none;
+  border-color: #ef4444;
+  background-color: #ef4444;
+}
+

@@ -1,10 +1,15 @@
+<!-- Load view-specific stylesheet (injected into <head> via layout.ejs) -->
 <link rel="stylesheet" href="/translatorAI/css/translatorAI.css">
+
+<!-- Inject view-specific ES module script at the bottom of the layout -->
 <%- contentFor('scripts') %>
 <script type="module" src="/translatorAI/js/translatorAI.js"></script>
+
+<!-- Main view content injected into <main> of layout.ejs -->
 <%- contentFor('body') %>
 
 <div class="translator-dashboard">
-    <!-- Tarjeta 1: Idioma origen y entrada de texto/voz -->
+    <!-- Card 1: Source Language and Text/Voice Input -->
     <section class="ai-card">
         <div class="card-header header-flex">
             <div>
@@ -15,6 +20,7 @@
                 <p class="subtitle">Press the microphone button to start speaking or type your text.</p>
             </div>
 
+            <!-- Source language selector for speech recognition -->
             <div class="select-group">
                 <label for="InputLanguageSelector">Speak in:</label>
                 <select id="InputLanguageSelector" class="lang-select" disabled>
@@ -24,9 +30,11 @@
         </div>
 
         <div class="voice-container">
+            <!-- User input area populated via voice dictation or manual typing -->
             <textarea id="inputMessage" placeholder="Your dictated text will appear here..." rows="6"></textarea>
             
             <div class="action-bar">
+                <!-- Toggle microphone recording for speech recognition -->
                 <button id="btnVoice" type="button" class="btn btn-mic">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
@@ -37,6 +45,7 @@
                     <span id="estado-mic">Start Dictation</span>
                 </button>
 
+                <!-- Submit text to the AI translation backend -->
                 <button id="btnSend" type="button" class="btn btn-send">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M5 8l6 6"></path>
@@ -52,7 +61,7 @@
         </div>
     </section>
 
-    <!-- Tarjeta 2: Idioma destino, Text to Speech y resultado -->
+    <!-- Card 2: Target Language, Text-to-Speech, and Translation Output -->
     <section class="ai-card">
         <div class="card-header header-flex">
             <div>
@@ -64,16 +73,18 @@
             </div>
 
             <div class="controls-toolbar">
+                <!-- Target translation language selector -->
                 <div class="select-group">
                     <label for="OutputLanguageSelector">Translate to:</label>
                     <select id="OutputLanguageSelector" class="lang-select">
-                        <option value="en-EN">English</option>
+                        <option value="en-US">English</option>
                         <option value="fr-FR">French</option>
                         <option value="de-DE">German</option>
                         <option value="es-ES">Spanish</option>
                     </select>
                 </div>
 
+                <!-- Toggle automatic speech synthesis for translated output -->
                 <label class="toggle-control" for="Text2Voice">
                     <span class="toggle-label">Text To Voice</span>
                     <input id="Text2Voice" type="checkbox" />
@@ -83,7 +94,8 @@
         </div>
 
         <div class="voice-container">
-            <textarea id="outputResponse" disabled placeholder="Once the text in this field is filled listen to the result if the Text To Voice Enabled checkbox is set" rows="6"></textarea>
+            <!-- Read-only display for translated text -->
+            <textarea id="outputResponse" disabled placeholder="The translated text will appear here..." rows="6"></textarea>
         </div>
     </section>
 </div>

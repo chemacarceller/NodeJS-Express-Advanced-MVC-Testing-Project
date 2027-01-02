@@ -2,17 +2,23 @@
 <html lang="es">
     <head>
         <meta charset="UTF-8">
+        <!-- Render dynamic page title or fallback to default -->
         <title><%= typeof title !== 'undefined' ? title : 'My Testing Web Site' %></title>
+        
+        <!-- Main layout stylesheet -->
         <link rel="stylesheet" href="/css/layout.css">
+        
+        <!-- Inject view-specific styles if provided -->
 <% if (typeof style !== 'undefined' && style) { -%>
     <%- style %>
 <% } -%>
 
         <script type="text/javascript">
+            // Detect if the current page load is a browser reload (e.g., pressing F5)
             const [navEntry] = performance.getEntriesByType('navigation');
             const isReloading = Boolean(navEntry && navEntry.type === 'reload');
 
-            // Diccionario centralizado: 'segmento-de-ruta': 'claveEnSessionStorage'
+            // Centralized dictionary mapping URL route segments to their respective sessionStorage keys
             const SESSION_ROUTES = {
                 'speechAI': 'speechAID',
                 'translatorAI': 'translatorAID',
@@ -26,6 +32,7 @@
                 'urlchatAI': 'urlchatAID'
             };
 
+            // Expose server-side environment variables and client navigation state globally
             window.APP_CONFIG = {
                 F5_CLOSE_SESSION: <%= typeof locals.F5_CLOSE_SESSION !== 'undefined' ? Boolean(locals.F5_CLOSE_SESSION) : false %>,
                 EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT: <%= Number(locals.EXPIRED_SESSION_CLIENT_CHECK_TIMEOUT) || 10000 %>,
@@ -33,33 +40,38 @@
                 SESSION_ROUTES
             };
 
+            // Handle session persistence or cleanup when the user reloads the page
             if (window.APP_CONFIG.IS_RELOADING) {
                 const wasClosureNotified = sessionStorage.getItem('pendingClosureNotify') === 'true';
                 sessionStorage.removeItem('pendingClosureNotify');
 
                 if (window.APP_CONFIG.F5_CLOSE_SESSION) {
+                    // Wipe all active client sessions on reload if configured to close on F5
                     sessionStorage.clear();
                 } else if (wasClosureNotified) {
-                    // Extraemos dinámicamente todos los IDs activos usando los valores del diccionario
+                    // Dynamically extract all active session IDs using the dictionary values
                     const idsToKeep = Object.values(SESSION_ROUTES)
                         .map(key => sessionStorage.getItem(key))
                         .filter(Boolean);
 
+                    // Notify the backend to cancel session closure and keep active IDs alive
                     if (idsToKeep.length > 0) {
                         fetch('/api/iagent/closure-cancel', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ event: 'page_reload', activeSessionIds: idsToKeep }),
-                            keepalive: true
+                            keepalive: true // Ensures the request completes even during page unload/reload
                         }).catch(() => {});
                     }
                 }
             }
         </script>
 
+        <!-- Load main layout logic as an ES module -->
         <script type="module" src="/js/layout.js"></script>
     </head>
     <body>
+        <!-- Primary navigation bar -->
         <nav>
             <a href="/">Home</a>
             <a href="/users">Users</a>
@@ -76,14 +88,20 @@
             <a href="/lightbulbAI">Colored Light Bulb AI</a>
             <a href="/urlchatAI">URL Chat AI</a>
         </nav>
+
+        <!-- Main content area where individual EJS views are injected -->
         <main>
             <div class="contenedor">
 <%- body -%>
             </div>
         </main>
+
+        <!-- Global footer -->
         <footer>
             <p>© 2026 My Testing Web Site</p>
         </footer>
+
+        <!-- Inject view-specific scripts at the bottom of the body -->
         <%- defineContent('scripts') %>
     </body>
 </html>
